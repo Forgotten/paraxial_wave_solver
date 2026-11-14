@@ -7,12 +7,14 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 import pytest
-from scipy.integrate import solve_ivp
 from scipy.linalg import expm
 
 from paraxial_wave_solver import PMLConfig, SimulationConfig, SolverConfig
 from paraxial_wave_solver.src.exponential import phi_functions
 from paraxial_wave_solver.src.solvers import ParaxialWaveSolver
+from paraxial_wave_solver.tests.reference_solutions import (
+  checked_solve_ivp as solve_ivp,
+)
 
 NO_PML = PMLConfig(0, 0, 0.)
 ETD = SolverConfig(method='spectral', stepper='etdrk4')
@@ -61,8 +63,9 @@ def test_fourth_order_with_range_variation_and_absorption(kerr, absorber, x64):
             + 1j*base.k0*(medium*np.cos(z)+.01j
                          + base.n2*np.abs(field)**2)*field - sigma*field).ravel()
 
-  reference = solve_ivp(rhs, (0., length), initial.ravel(), method='DOP853',
-                        rtol=2e-13, atol=2e-14).y[:, -1]
+  reference_result = solve_ivp(rhs, (0., length), initial.ravel(), method='DOP853',
+                        rtol=2e-13, atol=2e-14)
+  reference = reference_result.y[:, -1]
   errors = []
   for nz in (4, 8, 16):
     sim = dataclasses.replace(base, dz=length/nz, nz=nz)
@@ -72,6 +75,7 @@ def test_fourth_order_with_range_variation_and_absorption(kerr, absorber, x64):
                            return_history=False)
     errors.append(np.linalg.norm(np.asarray(out).ravel()-reference)
                   / np.linalg.norm(reference))
+  assert min(errors) > 100*reference_result.relative_uncertainty
   assert np.all(np.log2(np.array(errors[:-1])/errors[1:]) > 3.7), errors
 
 

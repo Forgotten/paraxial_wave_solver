@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from typing import NamedTuple
 
+import jax
 import jax.numpy as jnp
 from jax.scipy.sparse.linalg import gmres
 
@@ -22,6 +23,7 @@ def solve_linear_system(
   rhs: Field,
   preconditioner: Callable[[Field], Field] | None = None,
   *,
+  x0: Field | None = None,
   rtol: float = 1e-6,
   maxiter: int = 50,
   restart: int = 20,
@@ -37,6 +39,7 @@ def solve_linear_system(
     matvec: Linear operator, preserving the shape of rhs.
     rhs: Right-hand side, usually a transverse field.
     preconditioner: Approximate inverse, or None.
+    x0: Optional initial guess; it does not change the differentiated system.
     rtol: Relative residual tolerance, positive.
     maxiter: Maximum number of restart cycles, positive.
     restart: Krylov dimension per cycle, positive.
@@ -54,6 +57,7 @@ def solve_linear_system(
 
   solution, _ = gmres(
     matvec, rhs, M=preconditioner, tol=rtol, atol=0.0,
+    x0=None if x0 is None else jax.lax.stop_gradient(x0),
     maxiter=maxiter, restart=min(restart, rhs.size), solve_method='incremental',
   )
   norm = jnp.linalg.norm(rhs)

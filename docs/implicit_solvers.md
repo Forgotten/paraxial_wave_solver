@@ -198,3 +198,16 @@ the builder checks key names but does not revalidate traced values. Overriding
 use the sampling coordinates of that data. Kerr's `n2` is not an operator
 override. For the shared API and complex-gradient convention, see the
 [README differentiation section](../README.md#differentiation).
+
+Implicit solvers use the incoming field as a GMRES initial guess by default;
+Gauss/Radau broadcast it to the stage fields. Set `linear_warm_start=False`
+for a zero guess. Both paths check the unpreconditioned relative residual and
+return NaNs on failure. Warm starts affect iteration cost, not the equation
+or its implicit derivative; derivative accuracy still requires converged
+forward and adjoint solves.
+
+Run `python examples/implicit_tuning.py --n 128` to compare warm/zero starts
+and residual tolerances 1e-6, 1e-9, and 1e-12 at three longitudinal resolutions.
+Choose a tolerance using the final field error and its refinement trend.
+No universal tolerance guarantees a given propagation error or preserves
+high-order convergence indefinitely as dz decreases.

@@ -6,11 +6,13 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 import pytest
-from scipy.integrate import solve_ivp
 from scipy.linalg import expm
 
 import paraxial_wave_solver as pws
 from paraxial_wave_solver.src.magnus import exponential_action, exponential_plan
+from paraxial_wave_solver.tests.reference_solutions import (
+  checked_solve_ivp as solve_ivp,
+)
 
 
 @pytest.mark.parametrize('scale', [.1, 3., 20.])
@@ -55,8 +57,9 @@ def test_magnus_fourth_order_noncommuting_medium(method, absorber, x64):
     return (1j*lap/(2*sim.k)
             + (1j*sim.k0*(medium*np.cos(2*z)+.02j)-sigma)*field).ravel()
 
-  ref = solve_ivp(rhs, (0, length), initial.ravel(), method='DOP853',
-                  rtol=2e-13, atol=2e-14).y[:, -1]
+  reference_result = solve_ivp(rhs, (0, length), initial.ravel(), method='DOP853',
+                  rtol=2e-13, atol=2e-14)
+  ref = reference_result.y[:, -1]
   errors = []
   for nz in (4, 8, 16):
     obj = pws.ParaxialWaveSolver(dataclasses.replace(sim, dz=length/nz, nz=nz),
@@ -64,6 +67,7 @@ def test_magnus_fourth_order_noncommuting_medium(method, absorber, x64):
     field, _ = obj.solve(jnp.asarray(initial), medium=jnp.asarray(medium),
                          return_history=False)
     errors.append(np.linalg.norm(np.asarray(field).ravel()-ref)/np.linalg.norm(ref))
+  assert min(errors) > 100*reference_result.relative_uncertainty
   rates = np.log2(np.array(errors[:-1])/errors[1:])
   assert np.all((rates > 3.8) & (rates < 4.2)), (errors, rates)
 

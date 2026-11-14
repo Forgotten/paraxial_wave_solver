@@ -61,6 +61,7 @@ def make_implicit_kernel(
 
     result = solve_linear_system(
       lhs, rhs, preconditioner,
+      x0=psi if config.linear_warm_start else None,
       rtol=config.linear_rtol, maxiter=config.linear_maxiter,
       restart=config.linear_restart,
     )

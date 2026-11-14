@@ -58,7 +58,8 @@ def problem(case, n=6):
       if not ref.success:
         raise RuntimeError(ref.message)
       references.append(ref.y[:, -1])
-    uncertainty = np.linalg.norm(references[0]-references[1])/np.linalg.norm(references[1])
+    uncertainty = (np.linalg.norm(references[0]-references[1])
+                   / np.linalg.norm(references[1]))
     if uncertainty > 1e-10:
       raise RuntimeError(f'Reference refinement failed: {uncertainty:.3e}')
     exact = np.broadcast_to(references[1][:, None], (n, n)).copy()
@@ -66,7 +67,8 @@ def problem(case, n=6):
 
 
 def run_case(case='smooth', counts=(8, 16, 32), steppers=None, repeats=3, n=6,
-             exponential_backend='adaptive_taylor'):
+             exponential_backend='adaptive_taylor', linear_rtol=1e-12,
+             linear_warm_start=True):
   """Collects refinement rows; failures remain visible rather than ranked."""
   if repeats < 1 or not counts or any(c < 1 or int(c) != c for c in counts):
     raise ValueError('Require positive repeats and integer step counts.')
@@ -85,7 +87,8 @@ def run_case(case='smooth', counts=(8, 16, 32), steppers=None, repeats=3, n=6,
       sim = pws.SimulationConfig(n, n, base.dx, base.dy, base.lz/nz, nz, 1.,
                                  n2=base.n2)
       sc = pws.SolverConfig(
-        method='spectral', stepper=stepper, linear_rtol=1e-12,
+        method='spectral', stepper=stepper, linear_rtol=linear_rtol,
+        linear_warm_start=linear_warm_start,
         propagator='helmholtz' if case == 'near_cutoff' else 'paraxial',
         krylov_dim=n*n, pade_order=6, exponential_backend=exponential_backend,
       )
@@ -139,6 +142,7 @@ def run_case(case='smooth', counts=(8, 16, 32), steppers=None, repeats=3, n=6,
         argument_bytes=None if memory is None else memory.argument_size_in_bytes,
         output_bytes=None if memory is None else memory.output_size_in_bytes,
         fft_calls=fft_calls,
+        linear_rtol=linear_rtol, linear_warm_start=linear_warm_start,
         exponential_backend=exponential_backend if stepper == 'magnus4' else None,
       ))
   return rows

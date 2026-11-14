@@ -56,6 +56,8 @@ def make_collocation_kernel(config, laplacian, delta_n_fn, apply_sigma):
 
     result = solve_linear_system(
       lhs, jnp.broadcast_to(psi, (len(c),)+psi.shape), preconditioner,
+      x0=jnp.broadcast_to(psi, (len(c),)+psi.shape)
+        if config.linear_warm_start else None,
       rtol=config.linear_rtol, maxiter=config.linear_maxiter,
       restart=config.linear_restart,
     )

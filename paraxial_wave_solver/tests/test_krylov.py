@@ -6,10 +6,12 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 import pytest
-from scipy.integrate import solve_ivp
 from scipy.linalg import eigh
 
 import paraxial_wave_solver as pws
+from paraxial_wave_solver.tests.reference_solutions import (
+  checked_solve_ivp as solve_ivp,
+)
 
 
 def test_square_root_dense_mixed_spectrum(x64):
@@ -90,8 +92,9 @@ def test_range_dependent_midpoint_convergence(x64):
     values, vectors = eigh(h)
     return 1j*((vectors*np.sqrt(values+0j))@vectors.conj().T@field-sim.k*field)
 
-  reference = solve_ivp(rhs, (0, length), initial.ravel(), method='DOP853',
-                        rtol=2e-13, atol=2e-14).y[:, -1]
+  reference_result = solve_ivp(rhs, (0, length), initial.ravel(), method='DOP853',
+                        rtol=2e-13, atol=2e-14)
+  reference = reference_result.y[:, -1]
   errors = []
   for nz in (4, 8, 16):
     obj = pws.ParaxialWaveSolver(dataclasses.replace(sim, dz=length/nz, nz=nz),
@@ -101,6 +104,7 @@ def test_range_dependent_midpoint_convergence(x64):
                        return_history=False)
     errors.append(np.linalg.norm(np.asarray(out).ravel()-reference)
                   / np.linalg.norm(reference))
+  assert min(errors) > 100*reference_result.relative_uncertainty
   rates = np.log2(np.array(errors[:-1])/errors[1:])
   assert np.all(np.abs(rates-2) < .1), (errors, rates)
 

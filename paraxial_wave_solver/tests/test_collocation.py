@@ -6,21 +6,24 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 import pytest
-from scipy.integrate import solve_ivp
 
 import paraxial_wave_solver as pws
 from paraxial_wave_solver.src.collocation import collocation_tableau
 from paraxial_wave_solver.src.solvers import _make_laplacian_fn
+from paraxial_wave_solver.tests.reference_solutions import (
+  checked_solve_ivp as solve_ivp,
+)
 
 
 @pytest.mark.parametrize('stepper,order', [('gauss4', 4), ('radau5', 5)])
+@pytest.mark.parametrize('warm', [False, True])
 @pytest.mark.parametrize('boundary', ['spectral', 'fd_absorber', 'fd_stretch'])
-def test_range_dependent_order(stepper, order, boundary, x64):
+def test_range_dependent_order(stepper, order, boundary, warm, x64):
   n, length = 4, 1.2
   base = pws.SimulationConfig(n, n, 1., 1., .1, 12, 1.)
   sc = pws.SolverConfig(method='spectral' if boundary == 'spectral'
                         else 'finite_difference', stepper=stepper,
-                        linear_rtol=2e-13, linear_restart=32)
+                        linear_rtol=2e-13, linear_restart=32, linear_warm_start=warm)
   pml = (pws.PMLConfig(0, 0) if boundary == 'spectral' else
          pws.PMLConfig(1, 1, .2, use_complex_stretching=boundary == 'fd_stretch'))
   obj = pws.ParaxialWaveSolver(base, sc, pml)
@@ -37,8 +40,9 @@ def test_range_dependent_order(stepper, order, boundary, x64):
     return (1j*lap@field/(2*base.k)
             + (1j*base.k0*(index.ravel()*np.cos(2*z)+.02j)-sigma)*field)
 
-  exact = solve_ivp(rhs, (0, length), initial, method='DOP853',
-                    rtol=2e-13, atol=2e-14).y[:, -1]
+  reference_result = solve_ivp(rhs, (0, length), initial, method='DOP853',
+                    rtol=2e-13, atol=2e-14)
+  exact = reference_result.y[:, -1]
   errors = []
   for nz in (4, 8, 16):
     obj = pws.ParaxialWaveSolver(dataclasses.replace(base, dz=length/nz, nz=nz),
@@ -46,6 +50,7 @@ def test_range_dependent_order(stepper, order, boundary, x64):
     out, _ = obj.solve(jnp.asarray(initial.reshape(n, n)), medium=jnp.asarray(index),
                        return_history=False)
     errors.append(np.linalg.norm(np.asarray(out).ravel()-exact)/np.linalg.norm(exact))
+  assert min(errors) > 100*reference_result.relative_uncertainty
   rates = np.log2(np.array(errors[:-1])/errors[1:])
   assert np.all(np.abs(rates-order) < .35), (errors, rates)
 

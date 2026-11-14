@@ -3,9 +3,11 @@
 import jax.numpy as jnp
 import numpy as np
 import pytest
-from scipy.integrate import solve_ivp
 
 import paraxial_wave_solver as pws
+from paraxial_wave_solver.tests.reference_solutions import (
+  checked_solve_ivp as solve_ivp,
+)
 
 
 def solver(stepper='etdrk4', **kwargs):
@@ -48,8 +50,9 @@ def test_tolerance_convergence_against_independent_ode(stepper, x64):
     return (1j*np.fft.ifft2(symbol*np.fft.fft2(field))/(4*np.pi)
             + 2j*np.pi*medium*(1+np.sin(z))*field).ravel()
 
-  ref = solve_ivp(rhs, (0, 1.6), initial.ravel(), method='DOP853',
-                  rtol=2e-13, atol=2e-14).y[:, -1]
+  reference_result = solve_ivp(rhs, (0, 1.6), initial.ravel(), method='DOP853',
+                  rtol=2e-13, atol=2e-14)
+  ref = reference_result.y[:, -1]
   errors, counts = [], []
   for tol in (1e-3, 1e-5, 1e-7):
     result = obj.solve_adaptive(jnp.asarray(initial), medium=jnp.asarray(medium),
@@ -57,6 +60,7 @@ def test_tolerance_convergence_against_independent_ode(stepper, x64):
     errors.append(np.linalg.norm(np.asarray(result.field).ravel()-ref)
                   / np.linalg.norm(ref))
     counts.append(result.accepted)
+  assert min(errors) > 100*reference_result.relative_uncertainty
   assert np.all(np.diff(errors) < 0), errors
   assert errors[-1] < errors[0]/30, errors
   assert counts[-1] > counts[0], counts
