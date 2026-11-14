@@ -47,3 +47,23 @@ def test_magnus_action_counts_and_accuracy(x64):
   assert fixed['fft_calls'] == 8*2*24*2
   assert adaptive['fft_calls'] < fixed['fft_calls']
   assert abs(adaptive['relative_error']-fixed['relative_error']) < 1e-12
+
+
+@pytest.mark.parametrize('case', ['smooth', 'absorption', 'kerr'])
+def test_reduced_reference_matches_full_2d(case, x64):
+  from scipy.integrate import solve_ivp
+
+  sim, initial, medium, exact = benchmark.problem(case)
+  q = 2*np.pi*np.fft.fftfreq(sim.nx, d=sim.dx)
+  symbol = -(q[:, None]**2+q[None, :]**2)
+
+  def rhs(z, flat):
+    field = flat.reshape(initial.shape)
+    lap = np.fft.ifft2(symbol*np.fft.fft2(field))
+    return (1j*lap/(2*sim.k)+1j*sim.k0*(medium*np.cos(z)
+            + sim.n2*np.abs(field)**2)*field).ravel()
+
+  ref = solve_ivp(rhs, (0., sim.lz), initial.ravel(), method='DOP853',
+                  rtol=2e-13, atol=2e-14)
+  assert ref.success, ref.message
+  np.testing.assert_allclose(exact.ravel(), ref.y[:, -1], atol=2e-12, rtol=2e-12)

@@ -29,3 +29,14 @@ unsynchronized timings or enforce speed thresholds in unit tests.
 
 Tests verify reference conservation/decay, numerical convergence, metadata,
 and accuracy selection. Runtime is deliberately not a pass/fail criterion.
+
+### Larger grids
+
+Run `python examples/solver_benchmarks.py --cases smooth absorption kerr
+--sizes 128 256 512 --counts 16 --steppers etdrk4 --output /tmp/grid_cost.json`
+(on one line). These cases are invariant in y: timing runs the full 2D solver,
+while an independent 1D DOP853 reference exploits that invariant subspace.
+Two reference tolerances must agree within 1e-10 relative error. This isolates
+longitudinal error at a fixed spatial discretization; it is not a transverse
+convergence study or a general 2D heterogeneity benchmark. Dense near-cutoff
+references are restricted to grids no larger than 32 by the command-line tool.

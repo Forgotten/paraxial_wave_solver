@@ -44,16 +44,24 @@ def problem(case, n=6):
     exact = ((vectors*np.exp(1j*length*(np.sqrt(values+0j)-sim.k)))
              @ vectors.conj().T @ initial.ravel()).reshape(n, n)
   else:
-    def rhs(z, flat):
-      field = flat.reshape(n, n)
-      lap = np.fft.ifft2(symbol*np.fft.fft2(field))
-      return (1j*lap/(2*sim.k) + 1j*sim.k0*(medium*np.cos(z)
-              + sim.n2*np.abs(field)**2)*field).ravel()
-    ref = solve_ivp(rhs, (0., length), initial.ravel(), method='DOP853',
-                    rtol=2e-13, atol=2e-14)
-    if not ref.success:
-      raise RuntimeError(ref.message)
-    exact = ref.y[:, -1].reshape(n, n)
+    # This problem is invariant in y, including its Kerr term. Integrating
+    # the invariant 1D subspace gives the same semidiscrete reference without
+    # making reference construction scale with the 2D timing grid.
+    def rhs(z, field):
+      lap = np.fft.ifft(-q**2*np.fft.fft(field))
+      return (1j*lap/(2*sim.k) + 1j*sim.k0*(medium[:, 0]*np.cos(z)
+              + sim.n2*np.abs(field)**2)*field)
+    references = []
+    for tolerance in (2e-11, 2e-13):
+      ref = solve_ivp(rhs, (0., length), initial[:, 0], method='DOP853',
+                      rtol=tolerance, atol=tolerance/10)
+      if not ref.success:
+        raise RuntimeError(ref.message)
+      references.append(ref.y[:, -1])
+    uncertainty = np.linalg.norm(references[0]-references[1])/np.linalg.norm(references[1])
+    if uncertainty > 1e-10:
+      raise RuntimeError(f'Reference refinement failed: {uncertainty:.3e}')
+    exact = np.broadcast_to(references[1][:, None], (n, n)).copy()
   return sim, initial, medium, exact
 
 
@@ -139,10 +147,10 @@ def matched_accuracy(rows, tolerance):
   if not np.isfinite(tolerance) or tolerance <= 0:
     raise ValueError('tolerance must be positive and finite.')
   selected = []
-  for case, stepper in sorted({(r['case'], r['stepper']) for r in rows}):
+  for case, stepper, n in sorted({(r['case'], r['stepper'], r['n']) for r in rows}):
     candidates = [r for r in rows if r['case'] == case and r['stepper'] == stepper
-                  and r['finite'] and r['relative_error'] <= tolerance]
-    selected.append(dict(case=case, stepper=stepper, reached=bool(candidates),
+                  and r['n'] == n and r['finite'] and r['relative_error'] <= tolerance]
+    selected.append(dict(case=case, stepper=stepper, n=n, reached=bool(candidates),
                          best=min(candidates, key=lambda r: r['median_seconds'])
                          if candidates else None))
   return selected
@@ -153,9 +161,14 @@ def main():
   parser.add_argument('--output', default='solver_benchmarks.json')
   parser.add_argument('--cases', nargs='+', choices=CASES, default=list(CASES))
   parser.add_argument('--counts', nargs='+', type=int, default=[8, 16, 32])
+  parser.add_argument('--sizes', nargs='+', type=int, default=[6])
+  parser.add_argument('--steppers', nargs='+')
   parser.add_argument('--tolerance', type=float, default=1e-5)
   args = parser.parse_args()
-  rows = [row for case in args.cases for row in run_case(case, args.counts)]
+  if 'near_cutoff' in args.cases and max(args.sizes) > 32:
+    parser.error('Dense near-cutoff references are limited to n <= 32.')
+  rows = [row for n in args.sizes for case in args.cases
+          for row in run_case(case, args.counts, steppers=args.steppers, n=n)]
   report = dict(jax_version=jax.__version__, platform=platform.platform(),
                 devices=[str(d) for d in jax.devices()], rows=rows,
                 matched_accuracy=matched_accuracy(rows, args.tolerance))
