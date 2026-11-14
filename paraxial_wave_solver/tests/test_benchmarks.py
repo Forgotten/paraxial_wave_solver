@@ -19,7 +19,7 @@ def test_refinement_and_measurements(x64):
   errors = [r['relative_error'] for r in rows]
   assert np.all(np.log2(np.array(errors[:-1])/errors[1:]) > 3.7), errors
   assert all(r['median_seconds'] > 0 and r['compile_seconds'] > 0 for r in rows)
-  assert [r['fft_calls'] for r in rows] == [40, 80, 160]
+  assert [r['fft_calls'] for r in rows] == [34, 66, 130]
   assert all(r['temp_bytes'] is None or r['temp_bytes'] >= 0 for r in rows)
   assert benchmark.matched_accuracy(rows, 1e-3)[0]['reached']
   assert not benchmark.matched_accuracy(rows, 1e-20)[0]['reached']

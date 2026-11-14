@@ -79,3 +79,10 @@ the RK4 diffraction limit, gradients, batching, and callback coordinates.
 Adaptive step doubling is available through [solve_adaptive](adaptive_stepping.md).
 A linear [Magnus-4 integrator](magnus_integrators.md) is also available; ETDRK4
 uses fixed steps.
+
+Fixed-step ETDRK4 now carries Fourier coefficients between steps. With no
+history this uses `8*nz + 2` FFTs instead of `10*nz`; saved planes add one
+inverse transform each. Public inputs, final fields, histories, and observable
+callbacks remain in physical space. Adaptive step doubling still uses the
+physical-field single-step kernel. Checkpointing and parameter gradients are
+supported in both representations.

@@ -64,12 +64,15 @@ def make_etdrk4_kernel(
   n2: float,
   delta_n_fn: Callable[[Any, Any], Any] | None,
   has_pml: bool,
+  *,
+  spectral_state: bool = False,
 ) -> Callable[[Field, Any, dict[str, Any], Any], Field]:
   """Builds ETDRK4 with medium samples at z, z+h/2, and z+h.
 
   The local terms are explicit: their stability restrictions remain even
   though diffraction is integrated exactly. No outer absorber splitting is
-  used. Smooth range dependence is required for fourth-order convergence.
+  used. With spectral_state=True the input and output are Fourier coefficients.
+  Smooth range dependence is required for fourth-order convergence.
   """
   def step(psi: Field, z: Any, operators: dict[str, Any], medium: Any) -> Field:
     h, k0 = operators['dz'], operators['k0']
@@ -85,7 +88,7 @@ def make_etdrk4_kernel(
         rhs = rhs - operators['sigma'] * field
       return jnp.fft.fft2(rhs)
 
-    u = jnp.fft.fft2(psi)
+    u = psi if spectral_state else jnp.fft.fft2(psi)
     e, half, q = coefficients['e'], coefficients['e_half'], coefficients['q']
     nu = nonlinear(u, z)
     a = half*u + q*nu
@@ -94,9 +97,10 @@ def make_etdrk4_kernel(
     nb = nonlinear(b, z + h/2)
     c = half*a + q*(2*nb - nu)
     nc = nonlinear(c, z + h)
-    return jnp.fft.ifft2(
+    result = (
       e*u + coefficients['b1']*nu + coefficients['b2']*(na+nb)
       + coefficients['b3']*nc
     )
+    return result if spectral_state else jnp.fft.ifft2(result)
 
   return step

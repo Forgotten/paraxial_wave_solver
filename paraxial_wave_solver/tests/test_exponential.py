@@ -169,3 +169,26 @@ def test_initial_field_gradient_and_checkpoint(x64):
              - objective(psi-eps*direction, True))/(2*eps)
   assert float(jnp.real(jnp.sum(gradient*direction))) == pytest.approx(
     float(numeric), rel=1e-7, abs=1e-9)
+
+
+@pytest.mark.parametrize('checkpoint', [False, True])
+def test_fourier_carry_matches_physical_steps(checkpoint, x64):
+  sim = SimulationConfig(6, 6, 1., 1., .05, 8, 1., n2=.03)
+  solver = ParaxialWaveSolver(sim, ETD, PMLConfig(1, 1, .2),
+                             lambda z, m: m*jnp.cos(z))
+  psi = jnp.asarray(np.random.default_rng(7).normal(size=(6, 6))+0j)
+  medium = .1*jnp.arange(6)[:, None]/6
+  expected, history = psi, []
+  for i in range(sim.nz):
+    if i % 2 == 0:
+      history.append(expected)
+    expected = solver._step_fn(expected, .3+i*sim.dz, solver._operators, medium)
+  out, saved = solver.solve(psi, z_0=.3, medium=medium, save_every=2,
+                            checkpoint=checkpoint)
+  np.testing.assert_allclose(out, expected, atol=2e-14)
+  np.testing.assert_allclose(saved, history, atol=2e-14)
+  _, observed = solver.solve(psi, z_0=.3, medium=medium, save_every=2,
+                             checkpoint=checkpoint,
+                             observable_fn=lambda f, z: jnp.sum(jnp.abs(f)**2))
+  np.testing.assert_allclose(observed, jnp.sum(jnp.abs(saved)**2, axis=(1, 2)),
+                             atol=2e-13)

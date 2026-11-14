@@ -108,8 +108,10 @@ def run_case(case='smooth', counts=(8, 16, 32), steppers=None, repeats=3, n=6,
         durations.append(time.perf_counter()-start)
       finite = bool(np.all(np.isfinite(final)))
       memory = compiled.memory_analysis()
-      fft_per_step = {'split_step': 2, 'rk4': 8, 'etdrk4': 10}.get(stepper)
+      fft_per_step = {'split_step': 2, 'rk4': 8, 'etdrk4': 8}.get(stepper)
       fft_calls = None if fft_per_step is None else fft_per_step*nz
+      if stepper == 'etdrk4':
+        fft_calls += 2  # Initial FFT and final inverse FFT; no history.
       if stepper == 'magnus4':
         def cost(z, obj=solver, config=sc, step=sim.dz, k0=sim.k0, n0=sim.n0,
                  samples=data):

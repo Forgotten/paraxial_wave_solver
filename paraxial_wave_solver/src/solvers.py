@@ -464,7 +464,8 @@ def checkpoint_group_size(nz: int, save_every: int) -> int:
 
 @functools.partial(
   jax.jit,
-  static_argnames=('step_fn', 'return_history', 'observable_fn', 'checkpoint'),
+  static_argnames=('step_fn', 'return_history', 'observable_fn', 'checkpoint',
+                   'spectral_state'),
 )
 def _propagate(
   psi_0: Field,
@@ -475,6 +476,7 @@ def _propagate(
   return_history: bool,
   observable_fn: Callable[[Field, Any], Any] | None = None,
   checkpoint: bool = True,
+  spectral_state: bool = False,
 ) -> tuple[Field, Any]:
   """Runs the propagation as nested scans over groups, save blocks and steps.
 
@@ -501,6 +503,7 @@ def _propagate(
     observable_fn: Optional (psi, z) -> pytree reduction applied to each saved
                    plane instead of storing the field (static).
     checkpoint: Rematerialize each group in the backward pass (static).
+    spectral_state: Carry Fourier coefficients, emitting physical fields.
 
   Returns:
     A tuple (psi_final, history); history is None when return_history is
@@ -513,10 +516,9 @@ def _propagate(
   def save_block(psi: Field, z_block: Field) -> tuple[Field, Any]:
     if not return_history:
       emitted = None
-    elif observable_fn is None:
-      emitted = psi
     else:
-      emitted = observable_fn(psi, z_block[0])
+      field = jnp.fft.ifft2(psi) if spectral_state else psi
+      emitted = field if observable_fn is None else observable_fn(field, z_block[0])
     psi, _ = lax.scan(advance, psi, z_block)
     return psi, emitted
 
@@ -526,7 +528,10 @@ def _propagate(
   if checkpoint:
     group = jax.checkpoint(group)
 
-  psi_final, emitted = lax.scan(group, psi_0, z_grid)
+  initial = jnp.fft.fft2(psi_0) if spectral_state else psi_0
+  psi_final, emitted = lax.scan(group, initial, z_grid)
+  if spectral_state:
+    psi_final = jnp.fft.ifft2(psi_final)
 
   if return_history:
     # (n_groups, saves_per_group, ...) -> (n_saves, ...)
@@ -543,7 +548,8 @@ def _propagate(
 # no matching output, so donating it is silently refused.
 _propagate_donating = functools.partial(
   jax.jit,
-  static_argnames=('step_fn', 'return_history', 'observable_fn', 'checkpoint'),
+  static_argnames=('step_fn', 'return_history', 'observable_fn', 'checkpoint',
+                   'spectral_state'),
   donate_argnums=(0,),
 )(_propagate.__wrapped__)
 
@@ -643,6 +649,9 @@ class ParaxialWaveSolver:
 
     if solver_config.stepper == 'etdrk4':
       self._step_fn = make_etdrk4_kernel(sim_config.n2, delta_n_fn, has_pml)
+      self._spectral_step_fn = make_etdrk4_kernel(
+        sim_config.n2, delta_n_fn, has_pml, spectral_state=True,
+      )
     elif solver_config.stepper == 'split_step':
       self._step_fn = _make_split_step_kernel(
         sim_config, delta_n_fn, has_pml,
@@ -889,13 +898,15 @@ class ParaxialWaveSolver:
     group = checkpoint_group_size(nz, save_every) if checkpoint else nz
     z_grid = zs.reshape(nz // group, group // save_every, save_every)
 
+    spectral_state = self.solver_config.stepper == 'etdrk4'
     propagate_fn = _propagate_donating if donate_psi_0 else _propagate
     return propagate_fn(
       psi_0,
       z_grid,
       operators,
       medium,
-      step_fn=self._step_fn,
+      step_fn=self._spectral_step_fn if spectral_state else self._step_fn,
+      spectral_state=spectral_state,
       return_history=return_history,
       observable_fn=observable_fn,
       checkpoint=checkpoint,
