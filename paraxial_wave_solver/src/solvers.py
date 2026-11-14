@@ -766,8 +766,11 @@ class ParaxialWaveSolver:
           symbol = jnp.fft.fft2(reference(delta, {})).real
         a, _, _ = collocation_tableau(solver_config.stepper)
         generator = 1j*symbol/(2*k0*n0)
-        block = jnp.eye(a.shape[0])-dz*generator[..., None, None]*a
-        operators['irk_inverse'] = jnp.linalg.inv(block)
+        if solver_config.stage_preconditioner == 'mean_medium':
+          operators['irk_generator'] = generator
+        else:
+          block = jnp.eye(a.shape[0])-dz*generator[..., None, None]*a
+          operators['irk_inverse'] = jnp.linalg.inv(block)
       if solver_config.stepper in ('crank_nicolson', 'pade'):
         # The periodic constant-coefficient reference is diagonal in Fourier
         # space even for FD. Applying its stencil to a delta computes exactly

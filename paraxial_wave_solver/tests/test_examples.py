@@ -71,3 +71,12 @@ def test_etdrk4_notebook_executes(x64, monkeypatch):
     assert np.all(np.abs(namespace['rates']['etdrk4'] - 4) < .2)
   finally:
     plt.close('all')
+
+
+@pytest.mark.parametrize('name', ['implicit_tuning', 'stage_preconditioning'])
+def test_acceleration_examples(name, x64, monkeypatch):
+  monkeypatch.syspath_prepend(str(EXAMPLES))
+  rows = _load(name).study(n=4, counts=(4,))
+  assert rows
+  assert all(row['finite'] and row['relative_error'] < .1 for row in rows)
+  assert all(row['median_seconds'] > 0 for row in rows)

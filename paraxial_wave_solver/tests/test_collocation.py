@@ -16,14 +16,16 @@ from paraxial_wave_solver.tests.reference_solutions import (
 
 
 @pytest.mark.parametrize('stepper,order', [('gauss4', 4), ('radau5', 5)])
+@pytest.mark.parametrize('preconditioner', ['diffraction', 'mean_medium'])
 @pytest.mark.parametrize('warm', [False, True])
 @pytest.mark.parametrize('boundary', ['spectral', 'fd_absorber', 'fd_stretch'])
-def test_range_dependent_order(stepper, order, boundary, warm, x64):
+def test_range_dependent_order(stepper, order, boundary, warm, preconditioner, x64):
   n, length = 4, 1.2
   base = pws.SimulationConfig(n, n, 1., 1., .1, 12, 1.)
   sc = pws.SolverConfig(method='spectral' if boundary == 'spectral'
                         else 'finite_difference', stepper=stepper,
-                        linear_rtol=2e-13, linear_restart=32, linear_warm_start=warm)
+                        linear_rtol=2e-13, linear_restart=32, linear_warm_start=warm,
+                        stage_preconditioner=preconditioner)
   pml = (pws.PMLConfig(0, 0) if boundary == 'spectral' else
          pws.PMLConfig(1, 1, .2, use_complex_stretching=boundary == 'fd_stretch'))
   obj = pws.ParaxialWaveSolver(base, sc, pml)
@@ -81,9 +83,11 @@ def test_gauss_conservation_and_radau_stiff_decay(x64):
 
 
 @pytest.mark.parametrize('stepper', ['gauss4', 'radau5'])
-def test_gradient_overrides_and_failure(stepper, x64):
+@pytest.mark.parametrize('preconditioner', ['diffraction', 'mean_medium'])
+def test_gradient_overrides_and_failure(stepper, preconditioner, x64):
   sim = pws.SimulationConfig(4, 4, 1., 1., .1, 3, 1.)
-  sc = pws.SolverConfig(method='spectral', stepper=stepper, linear_rtol=1e-12)
+  sc = pws.SolverConfig(method='spectral', stepper=stepper, linear_rtol=1e-12,
+                        stage_preconditioner=preconditioner)
   obj = pws.ParaxialWaveSolver(sim, sc, pws.PMLConfig(0, 0), lambda z, m: m*(1+z))
   psi = jnp.ones((4, 4), dtype=complex)
 
@@ -104,3 +108,29 @@ def test_gradient_overrides_and_failure(stepper, x64):
   assert np.all(np.isnan(out))
   with pytest.raises(ValueError, match='n2=0'):
     pws.ParaxialWaveSolver(dataclasses.replace(sim, n2=.1), sc, pws.PMLConfig(0, 0))
+
+
+@pytest.mark.parametrize('stepper', ['gauss4', 'radau5'])
+def test_mean_medium_exact_preconditioner(stepper, x64):
+  # A spatially constant, range-dependent potential has an exact Fourier
+  # block inverse. One GMRES direction suffices even for several Fourier modes.
+  sim = pws.SimulationConfig(4, 4, .4, .4, .2, 2, 1.)
+  sc = pws.SolverConfig(method='spectral', stepper=stepper, linear_rtol=1e-12,
+                        linear_restart=1, linear_maxiter=1,
+                        stage_preconditioner='mean_medium')
+  obj = pws.ParaxialWaveSolver(sim, sc, pws.PMLConfig(0, 0),
+                             lambda z, m: m*(1+z))
+  psi = jnp.asarray(np.random.default_rng(3).normal(size=(4, 4))+0j)
+  out, _ = obj.solve(psi, medium=2.+.3j)
+  a, b, c = map(np.asarray, collocation_tableau(stepper))
+  q = 2*np.pi*np.fft.fftfreq(4, d=sim.dx)
+  spectrum = np.fft.fft2(psi)
+  for z in (0., sim.dz):
+    for i in range(4):
+      for j in range(4):
+        generator = (-1j*(q[i]**2+q[j]**2)/(2*sim.k)
+                     + 1j*sim.k0*(2.+.3j)*(1+z+sim.dz*c))
+        stages = np.linalg.solve(np.eye(len(c))-sim.dz*a*generator[None, :],
+                                 np.full(len(c), spectrum[i, j]))
+        spectrum[i, j] += sim.dz*np.dot(b, generator*stages)
+  np.testing.assert_allclose(out, np.fft.ifft2(spectrum), rtol=1e-11, atol=1e-12)

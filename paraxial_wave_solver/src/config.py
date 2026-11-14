@@ -233,6 +233,8 @@ class SolverConfig:
     linear_maxiter: Maximum GMRES restart cycles.
     linear_restart: Krylov dimension per cycle.
     linear_warm_start: Initialize implicit solves from the incoming field.
+    stage_preconditioner: Gauss/Radau Fourier reference: 'diffraction' or
+                          'mean_medium' including each stage's mean potential.
   """
   method: Literal['finite_difference', 'spectral']
   fd_order: int = 2
@@ -255,6 +257,7 @@ class SolverConfig:
   linear_maxiter: int = 50
   linear_restart: int = 20
   linear_warm_start: bool = True
+  stage_preconditioner: Literal['diffraction', 'mean_medium'] = 'diffraction'
 
   def __post_init__(self) -> None:
     if self.method not in ('finite_difference', 'spectral'):
@@ -308,6 +311,8 @@ class SolverConfig:
       raise ValueError("pade_order must be an integer between one and six.")
     if not 0 < self.pade_rotation < math.pi:
       raise ValueError("pade_rotation must lie strictly between zero and pi.")
+    if self.stage_preconditioner not in ('diffraction', 'mean_medium'):
+      raise ValueError('stage_preconditioner must be diffraction or mean_medium.')
     if not isinstance(self.linear_warm_start, bool):
       raise ValueError('linear_warm_start must be a boolean.')
     if not 0 < self.linear_rtol < 1:

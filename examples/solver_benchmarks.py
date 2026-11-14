@@ -68,7 +68,7 @@ def problem(case, n=6):
 
 def run_case(case='smooth', counts=(8, 16, 32), steppers=None, repeats=3, n=6,
              exponential_backend='adaptive_taylor', linear_rtol=1e-12,
-             linear_warm_start=True):
+             linear_warm_start=True, stage_preconditioner='diffraction'):
   """Collects refinement rows; failures remain visible rather than ranked."""
   if repeats < 1 or not counts or any(c < 1 or int(c) != c for c in counts):
     raise ValueError('Require positive repeats and integer step counts.')
@@ -89,6 +89,7 @@ def run_case(case='smooth', counts=(8, 16, 32), steppers=None, repeats=3, n=6,
       sc = pws.SolverConfig(
         method='spectral', stepper=stepper, linear_rtol=linear_rtol,
         linear_warm_start=linear_warm_start,
+        stage_preconditioner=stage_preconditioner,
         propagator='helmholtz' if case == 'near_cutoff' else 'paraxial',
         krylov_dim=n*n, pade_order=6, exponential_backend=exponential_backend,
       )
@@ -143,6 +144,7 @@ def run_case(case='smooth', counts=(8, 16, 32), steppers=None, repeats=3, n=6,
         output_bytes=None if memory is None else memory.output_size_in_bytes,
         fft_calls=fft_calls,
         linear_rtol=linear_rtol, linear_warm_start=linear_warm_start,
+        stage_preconditioner=stage_preconditioner,
         exponential_backend=exponential_backend if stepper == 'magnus4' else None,
       ))
   return rows

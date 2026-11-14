@@ -893,6 +893,8 @@ split-step; `helmholtz` requires `stepper='pade'` or `stepper='lanczos'`.
 | `linear_rtol` | `1e-6` | Required unpreconditioned relative residual |
 | `linear_maxiter` | `50` | GMRES restart cycles |
 | `linear_restart` | `20` | Krylov dimension per cycle |
+| `linear_warm_start` | `True` | Start implicit solves from the incoming field |
+| `stage_preconditioner` | `'diffraction'` | Gauss/Radau reference; `'mean_medium'` includes stage mean index and absorption |
 | `pade_order` | `4` | Rational degree, 1–6 |
 | `pade_rotation` | `pi/6` | Branch rotation, strictly between 0 and pi |
 | `exponential_backend` | `'adaptive_taylor'` | Cost-selected degree/scaling; `'fixed_taylor'` retains the original action |
@@ -985,6 +987,8 @@ Run these after `pip install -e .`:
 
 | Script | What it does |
 |---|---|
+| `implicit_tuning.py` | Warm starts and residual tolerance sweeps against checked field references |
+| `stage_preconditioning.py` | Gauss/Radau preconditioner timing and accuracy comparison |
 | `magnus_actions.py` | Fixed versus selected Taylor work, accuracy, and warm runtime |
 | `medium_interpolation.py` | Sample refinement and one-sided layered-medium propagation |
 | `collocation_convergence.py` | Gauss-4 and Radau-5 convergence against a reference ODE |

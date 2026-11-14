@@ -11,7 +11,7 @@ the constant full-index reference uses a dense Hermitian eigendecomposition.
 Different physical models are never ranked as substitutes for each other.
 
 Each method refines dz at fixed grid and total range. The report selects the
-fastest measured configuration **per method and problem** meeting the requested
+fastest measured configuration **per method, problem, and grid size** meeting the requested
 field-error target. Unreached targets and nonfinite results remain explicit.
 This is temporal accuracy against the discretized equation, not continuum
 spatial accuracy. The reference tolerance must remain smaller than errors of
@@ -40,3 +40,46 @@ Two reference tolerances must agree within 1e-10 relative error. This isolates
 longitudinal error at a fixed spatial discretization; it is not a transverse
 convergence study or a general 2D heterogeneity benchmark. Dense near-cutoff
 references are restricted to grids no larger than 32 by the command-line tool.
+
+### Acceleration and reference checks
+
+`examples/implicit_tuning.py` sweeps residual tolerances and warm starts;
+`examples/stage_preconditioning.py` compares the two Gauss/Radau references.
+Both record field error against the checked DOP853 reference. Tightening dz
+without tightening the linear solve can flatten or reverse the error trend,
+particularly for Radau-5. Neither example selects a tolerance from timing alone.
+
+Temporal tests for ETDRK4, adaptive propagation, Magnus-4, Lanczos, and
+Gauss/Radau now require successful reference integrations at two tolerances.
+The measured solver errors must exceed their reference discrepancy by a factor
+of 100. Collocation tests cover both preconditioners and both initial guesses
+with spectral, FD absorbing, and FD stretched spatial operators. These check
+longitudinal integration of the semidiscrete equation; the existing spatial
+operator tests address transverse discretization separately. Padé's rational
+approximation error is tested separately from longitudinal refinement.
+
+### Measured Fourier-state ETDRK4 comparison
+
+On macOS-15.6-arm64-arm-64bit, JAX 0.11.1, cpu:0, a synchronized
+seven-repeat median comparison of the physical-state kernel with the new
+Fourier-state scan gave the following times. Both ran 16 steps of the smooth
+benchmark with complex128, no history, and no checkpointing; execution order
+alternated after compilation and warmup.
+
+| Grid | Physical state (ms) | Fourier state (ms) | Runtime reduction |
+|---|---:|---:|---:|
+| 128² | 11.93 | 10.06 | 15.7% |
+| 256² | 21.34 | 17.75 | 16.8% |
+| 512² | 77.55 | 68.16 | 12.1% |
+
+Relative field errors were approximately 4.55e-8 in both representations.
+The static transform count fell from 160 to 130. These measurements describe
+this CPU and problem, not an expected speedup on every backend or medium.
+
+On the same CPU, the 128² absorption benchmark at 16 steps took about 189 ms
+with the cached Gauss reference versus 234 ms with the mean-medium reference;
+Radau took 350 ms versus 424 ms. Their field errors agreed (about 5.56e-8 and
+6.63e-10, respectively). The additional block inversions outweighed savings
+on this case, so the mean-medium preconditioner remains opt-in. Its exact
+inverse property for spatially uniform, range-dependent media is separately
+unit-tested with a single GMRES direction.

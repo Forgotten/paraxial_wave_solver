@@ -49,9 +49,21 @@ def make_collocation_kernel(config, laplacian, delta_n_fn, apply_sigma):
     def lhs(stages):
       return stages-h*jnp.einsum('ij,jxy->ixy', a, apply(stages))
 
+    if config.stage_preconditioner == 'mean_medium':
+      # Each column j uses the generator at stage j; a common midpoint shift
+      # would discard the stage-dependent medium samples.
+      local_mean = 1j*k0*jnp.mean(samples, axis=(-2, -1))
+      if apply_sigma:
+        local_mean = local_mean-jnp.mean(operators['sigma'])
+      reference_generator = operators['irk_generator'][..., None]+local_mean
+      block = jnp.eye(len(c))-h*a*reference_generator[..., None, :]
+      inverse = jnp.linalg.inv(block)
+    else:
+      inverse = operators['irk_inverse']
+
     def preconditioner(stages):
       spectrum = jnp.moveaxis(jnp.fft.fft2(stages), 0, -1)
-      filtered = jnp.einsum('xyij,xyj->xyi', operators['irk_inverse'], spectrum)
+      filtered = jnp.einsum('xyij,xyj->xyi', inverse, spectrum)
       return jnp.fft.ifft2(jnp.moveaxis(filtered, -1, 0))
 
     result = solve_linear_system(

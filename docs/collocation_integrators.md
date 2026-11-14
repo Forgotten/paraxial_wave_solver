@@ -51,3 +51,20 @@ Run `python examples/collocation_convergence.py` for measured order against an
 independent DOP853 reference. Tests cover smooth range variation with spectral,
 FD absorption, and FD stretching, as well as conservation, stiff damping,
 failed solves, parameter overrides, and gradients.
+
+### Preconditioner choices
+
+`stage_preconditioner='diffraction'` retains the cached periodic diffraction
+block inverse. The optional `'mean_medium'` reference also includes the
+spatial mean of the refractive index at each stage node and the mean local
+absorber. It rebuilds small Fourier block inverses each step and can reduce
+GMRES work when the potential is strong. For spatially constant media without
+coordinate stretching it is the exact stage operator inverse, including
+range-dependent complex index. Heterogeneous media and stretched boundaries
+still require iteration; the physical stage equations are unchanged.
+
+The extra inversions can outweigh iteration savings, so the cached reference
+remains the default. `examples/stage_preconditioning.py` compares both choices
+with an independently integrated reference, reporting warm execution time and
+field error separately. Both preconditioners are covered by longitudinal
+convergence tests with spectral, FD absorbing, and FD stretched operators.
