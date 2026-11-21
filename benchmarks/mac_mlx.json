@@ -1,0 +1,43 @@
+{
+  "mlx": "0.32.4",
+  "device_info": {
+    "device_name": "Apple M4",
+    "max_recommended_working_set_size": 22906503168,
+    "memory_size": 34359738368,
+    "architecture": "applegpu_g16g",
+    "max_buffer_length": 17179869184,
+    "resource_limit": 499000
+  },
+  "rows": [
+    {
+      "n": 128,
+      "nz": 32,
+      "precision": 32,
+      "method": "split_step",
+      "median_seconds": 0.0038796659973741043,
+      "relative_field_error": 1.5929681507433287e-05,
+      "compile_and_first_seconds": 6.837620375001279,
+      "reference_discrepancy": 1.2913021224014975e-13
+    },
+    {
+      "n": 256,
+      "nz": 32,
+      "precision": 32,
+      "method": "split_step",
+      "median_seconds": 0.004248375000315718,
+      "relative_field_error": 1.4894211636186627e-05,
+      "compile_and_first_seconds": 0.04126254099901416,
+      "reference_discrepancy": 1.2893765941991357e-13
+    },
+    {
+      "n": 512,
+      "nz": 32,
+      "precision": 32,
+      "method": "split_step",
+      "median_seconds": 0.014268499999161577,
+      "relative_field_error": 1.754102128870358e-05,
+      "compile_and_first_seconds": 0.057447915998636745,
+      "reference_discrepancy": 1.2885589204471014e-13
+    }
+  ]
+}

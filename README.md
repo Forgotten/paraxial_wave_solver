@@ -14,6 +14,7 @@ atmospheric or underwater turbulence.
 - [Gauss-4 and Radau-5](docs/collocation_integrators.md)
 
 - [Accuracy-versus-cost benchmarks](docs/benchmarks.md)
+- [Mac bottlenecks, precision, Accelerate, and Metal investigation](docs/mac_performance_investigation.md)
 
 - [Hermitian square-root actions](docs/square_root_actions.md)
 - [Magnus-4 propagation](docs/magnus_integrators.md)

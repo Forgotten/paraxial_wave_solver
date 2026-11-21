@@ -1,0 +1,71 @@
+[
+  {
+    "run": "magnus4_128_8_32",
+    "summed_op_us": 63481.010986000045,
+    "fft_us": 27470,
+    "fft_fraction_of_summed_ops": 0.43272782794934017,
+    "fft_calls": 512,
+    "top_ops": [
+      {
+        "name": "broadcast_divide_fusion.2",
+        "microseconds": 7389,
+        "count": 128
+      },
+      {
+        "name": "fft.145",
+        "microseconds": 7102,
+        "count": 128
+      },
+      {
+        "name": "fft.154",
+        "microseconds": 6885,
+        "count": 128
+      },
+      {
+        "name": "fft.155",
+        "microseconds": 6778,
+        "count": 128
+      },
+      {
+        "name": "fft.144",
+        "microseconds": 6705,
+        "count": 128
+      },
+      {
+        "name": "broadcast_divide_fusion.7",
+        "microseconds": 5946,
+        "count": 128
+      },
+      {
+        "name": "cond.3.clone.5",
+        "microseconds": 3566.001373,
+        "count": 2048
+      },
+      {
+        "name": "cond.1.clone.5",
+        "microseconds": 2879.00137000007,
+        "count": 2048
+      },
+      {
+        "name": "cond.28.clone",
+        "microseconds": 2869,
+        "count": 8
+      },
+      {
+        "name": "cond.12.clone",
+        "microseconds": 2169,
+        "count": 8
+      },
+      {
+        "name": "wrapped_multiply.2",
+        "microseconds": 1401,
+        "count": 128
+      },
+      {
+        "name": "wrapped_multiply.7",
+        "microseconds": 1356,
+        "count": 128
+      }
+    ]
+  }
+]

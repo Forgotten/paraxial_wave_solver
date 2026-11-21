@@ -1,0 +1,825 @@
+[
+  {
+    "run": "crank_nicolson_128_8_64",
+    "summed_op_us": 64320.001801000006,
+    "fft_us": 25861,
+    "fft_fraction_of_summed_ops": 0.40206777481150396,
+    "fft_calls": 312,
+    "top_ops": [
+      {
+        "name": "copy_bitcast_fusion.1",
+        "microseconds": 8729,
+        "count": 54
+      },
+      {
+        "name": "select_dynamic-update-slice_fusion.4",
+        "microseconds": 7105,
+        "count": 54
+      },
+      {
+        "name": "negate_complex_fusion",
+        "microseconds": 5699,
+        "count": 54
+      },
+      {
+        "name": "fft.147",
+        "microseconds": 5072,
+        "count": 54
+      },
+      {
+        "name": "fft.148",
+        "microseconds": 4853,
+        "count": 54
+      },
+      {
+        "name": "fft.149",
+        "microseconds": 4463,
+        "count": 54
+      },
+      {
+        "name": "fft.146",
+        "microseconds": 4339,
+        "count": 54
+      },
+      {
+        "name": "dot.27",
+        "microseconds": 2277,
+        "count": 54
+      },
+      {
+        "name": "multiply_subtract_fusion",
+        "microseconds": 2118,
+        "count": 54
+      },
+      {
+        "name": "wrapped_multiply.3",
+        "microseconds": 1211,
+        "count": 54
+      },
+      {
+        "name": "dynamic-slice_bitcast_fusion.1",
+        "microseconds": 885,
+        "count": 54
+      },
+      {
+        "name": "bitcast_subtract_fusion.1",
+        "microseconds": 741,
+        "count": 54
+      }
+    ]
+  },
+  {
+    "run": "etdrk4_128_8_64",
+    "summed_op_us": 6161.000011,
+    "fft_us": 5207,
+    "fft_fraction_of_summed_ops": 0.8451550057950487,
+    "fft_calls": 66,
+    "top_ops": [
+      {
+        "name": "fft.54",
+        "microseconds": 720,
+        "count": 8
+      },
+      {
+        "name": "fft.55",
+        "microseconds": 672,
+        "count": 8
+      },
+      {
+        "name": "fft.56",
+        "microseconds": 654,
+        "count": 8
+      },
+      {
+        "name": "fft.58",
+        "microseconds": 604,
+        "count": 8
+      },
+      {
+        "name": "fft.60",
+        "microseconds": 599,
+        "count": 8
+      },
+      {
+        "name": "fft.57",
+        "microseconds": 589,
+        "count": 8
+      },
+      {
+        "name": "fft.59",
+        "microseconds": 562,
+        "count": 8
+      },
+      {
+        "name": "fft.61",
+        "microseconds": 554,
+        "count": 8
+      },
+      {
+        "name": "multiply_add_fusion",
+        "microseconds": 182,
+        "count": 8
+      },
+      {
+        "name": "fft.28",
+        "microseconds": 177,
+        "count": 1
+      },
+      {
+        "name": "multiply_add_fusion.3",
+        "microseconds": 137,
+        "count": 8
+      },
+      {
+        "name": "wrapped_multiply",
+        "microseconds": 127,
+        "count": 8
+      }
+    ]
+  },
+  {
+    "run": "fd_cn_128_8_64",
+    "summed_op_us": 69389.00159999999,
+    "fft_us": 13093,
+    "fft_fraction_of_summed_ops": 0.18868984562533325,
+    "fft_calls": 156,
+    "top_ops": [
+      {
+        "name": "copy_bitcast_fusion.1",
+        "microseconds": 11708,
+        "count": 54
+      },
+      {
+        "name": "select_dynamic-update-slice_fusion.4",
+        "microseconds": 7904,
+        "count": 54
+      },
+      {
+        "name": "negate_complex_fusion",
+        "microseconds": 6277,
+        "count": 54
+      },
+      {
+        "name": "fft.64",
+        "microseconds": 5019,
+        "count": 54
+      },
+      {
+        "name": "multiply_subtract_fusion",
+        "microseconds": 4924,
+        "count": 54
+      },
+      {
+        "name": "fft.65",
+        "microseconds": 4462,
+        "count": 54
+      },
+      {
+        "name": "dot.27",
+        "microseconds": 2383,
+        "count": 54
+      },
+      {
+        "name": "bitcast_slice_fusion.5",
+        "microseconds": 1440,
+        "count": 54
+      },
+      {
+        "name": "bitcast_slice_fusion.7",
+        "microseconds": 1150,
+        "count": 54
+      },
+      {
+        "name": "bitcast_slice_fusion",
+        "microseconds": 1144,
+        "count": 54
+      },
+      {
+        "name": "bitcast_slice_fusion.2",
+        "microseconds": 1125,
+        "count": 54
+      },
+      {
+        "name": "concatenate.340",
+        "microseconds": 1087,
+        "count": 54
+      }
+    ]
+  },
+  {
+    "run": "fd_rk4_128_8_64",
+    "summed_op_us": 10603.000022,
+    "fft_us": 0,
+    "fft_fraction_of_summed_ops": 0.0,
+    "fft_calls": 0,
+    "top_ops": [
+      {
+        "name": "multiply_add_fusion",
+        "microseconds": 3293,
+        "count": 8
+      },
+      {
+        "name": "add_slice_fusion.5",
+        "microseconds": 497,
+        "count": 8
+      },
+      {
+        "name": "add_slice_fusion.7",
+        "microseconds": 475,
+        "count": 8
+      },
+      {
+        "name": "add_slice_fusion.2",
+        "microseconds": 471,
+        "count": 8
+      },
+      {
+        "name": "add_slice_fusion",
+        "microseconds": 435,
+        "count": 8
+      },
+      {
+        "name": "add_slice_fusion.13",
+        "microseconds": 356,
+        "count": 8
+      },
+      {
+        "name": "add_slice_fusion.15",
+        "microseconds": 339,
+        "count": 8
+      },
+      {
+        "name": "slice_concatenate_fusion",
+        "microseconds": 297,
+        "count": 8
+      },
+      {
+        "name": "slice_concatenate_fusion.1",
+        "microseconds": 273,
+        "count": 8
+      },
+      {
+        "name": "add_slice_fusion.8",
+        "microseconds": 258,
+        "count": 8
+      },
+      {
+        "name": "slice_concatenate_fusion.2",
+        "microseconds": 253,
+        "count": 8
+      },
+      {
+        "name": "slice_concatenate_fusion.3",
+        "microseconds": 232,
+        "count": 8
+      }
+    ]
+  },
+  {
+    "run": "gauss4_128_8_64",
+    "summed_op_us": 127042.00117300001,
+    "fft_us": 39049,
+    "fft_fraction_of_summed_ops": 0.3073707879241043,
+    "fft_calls": 280,
+    "top_ops": [
+      {
+        "name": "copy_bitcast_fusion.1",
+        "microseconds": 19890,
+        "count": 48
+      },
+      {
+        "name": "select_dynamic-update-slice_fusion.4",
+        "microseconds": 14562,
+        "count": 48
+      },
+      {
+        "name": "negate_complex_fusion",
+        "microseconds": 11071,
+        "count": 48
+      },
+      {
+        "name": "fft.169",
+        "microseconds": 9979,
+        "count": 48
+      },
+      {
+        "name": "fft.168",
+        "microseconds": 7799,
+        "count": 48
+      },
+      {
+        "name": "add_bitcast_fusion",
+        "microseconds": 6008,
+        "count": 48
+      },
+      {
+        "name": "fft.170",
+        "microseconds": 5742,
+        "count": 48
+      },
+      {
+        "name": "fft.171",
+        "microseconds": 5594,
+        "count": 48
+      },
+      {
+        "name": "dot.72",
+        "microseconds": 3799,
+        "count": 48
+      },
+      {
+        "name": "dot_general.91",
+        "microseconds": 2460,
+        "count": 48
+      },
+      {
+        "name": "dot.67",
+        "microseconds": 2446,
+        "count": 48
+      },
+      {
+        "name": "bitcast_subtract_fusion.2",
+        "microseconds": 2301,
+        "count": 48
+      }
+    ]
+  },
+  {
+    "run": "lanczos_128_8_64",
+    "summed_op_us": 349576.00081000006,
+    "fft_us": 43953,
+    "fft_fraction_of_summed_ops": 0.12573231542828117,
+    "fft_calls": 512,
+    "top_ops": [
+      {
+        "name": "dot.3",
+        "microseconds": 102242,
+        "count": 256
+      },
+      {
+        "name": "dot.1",
+        "microseconds": 99963,
+        "count": 256
+      },
+      {
+        "name": "negate_complex_fusion",
+        "microseconds": 24070,
+        "count": 256
+      },
+      {
+        "name": "fft.20",
+        "microseconds": 22057,
+        "count": 256
+      },
+      {
+        "name": "fft.21",
+        "microseconds": 21896,
+        "count": 256
+      },
+      {
+        "name": "dot",
+        "microseconds": 15811,
+        "count": 256
+      },
+      {
+        "name": "dot.2",
+        "microseconds": 15614,
+        "count": 256
+      },
+      {
+        "name": "select_dynamic-update-slice_fusion.2",
+        "microseconds": 13743,
+        "count": 256
+      },
+      {
+        "name": "dot.5",
+        "microseconds": 4392,
+        "count": 8
+      },
+      {
+        "name": "bitcast_subtract_fusion",
+        "microseconds": 4076,
+        "count": 256
+      },
+      {
+        "name": "bitcast_subtract_fusion.1",
+        "microseconds": 3775,
+        "count": 256
+      },
+      {
+        "name": "bitcast_bitcast_fusion.2",
+        "microseconds": 3367,
+        "count": 256
+      }
+    ]
+  },
+  {
+    "run": "magnus4_128_8_64",
+    "summed_op_us": 103943.01141400005,
+    "fft_us": 61107,
+    "fft_fraction_of_summed_ops": 0.5878894518132993,
+    "fft_calls": 640,
+    "top_ops": [
+      {
+        "name": "fft.157",
+        "microseconds": 15883,
+        "count": 160
+      },
+      {
+        "name": "fft.156",
+        "microseconds": 15496,
+        "count": 160
+      },
+      {
+        "name": "fft.147",
+        "microseconds": 15219,
+        "count": 160
+      },
+      {
+        "name": "fft.146",
+        "microseconds": 14509,
+        "count": 160
+      },
+      {
+        "name": "broadcast_divide_fusion.8",
+        "microseconds": 9284,
+        "count": 160
+      },
+      {
+        "name": "broadcast_divide_fusion.3",
+        "microseconds": 9158,
+        "count": 160
+      },
+      {
+        "name": "cond.3.clone.5",
+        "microseconds": 3177.0014300000585,
+        "count": 2048
+      },
+      {
+        "name": "cond.1.clone.5",
+        "microseconds": 2778.001420000014,
+        "count": 2048
+      },
+      {
+        "name": "cond.28.clone",
+        "microseconds": 2371,
+        "count": 8
+      },
+      {
+        "name": "cond.12.clone",
+        "microseconds": 2080,
+        "count": 8
+      },
+      {
+        "name": "wrapped_add.20",
+        "microseconds": 1891,
+        "count": 160
+      },
+      {
+        "name": "wrapped_add.9",
+        "microseconds": 1870,
+        "count": 160
+      }
+    ]
+  },
+  {
+    "run": "pade_128_8_64",
+    "summed_op_us": 2932956.065364001,
+    "fft_us": 1563391,
+    "fft_fraction_of_summed_ops": 0.5330427613500484,
+    "fft_calls": 15020,
+    "top_ops": [
+      {
+        "name": "copy_bitcast_fusion.1",
+        "microseconds": 292513,
+        "count": 1000
+      },
+      {
+        "name": "negate_complex_fusion",
+        "microseconds": 191541,
+        "count": 1000
+      },
+      {
+        "name": "select_dynamic-update-slice_fusion.4",
+        "microseconds": 181882,
+        "count": 1000
+      },
+      {
+        "name": "fft.531",
+        "microseconds": 120648,
+        "count": 1000
+      },
+      {
+        "name": "fft.530",
+        "microseconds": 108570,
+        "count": 1000
+      },
+      {
+        "name": "fft.543",
+        "microseconds": 108424,
+        "count": 1000
+      },
+      {
+        "name": "fft.532",
+        "microseconds": 106689,
+        "count": 1000
+      },
+      {
+        "name": "fft.537",
+        "microseconds": 105923,
+        "count": 1000
+      },
+      {
+        "name": "fft.535",
+        "microseconds": 104415,
+        "count": 1000
+      },
+      {
+        "name": "fft.533",
+        "microseconds": 104120,
+        "count": 1000
+      },
+      {
+        "name": "fft.534",
+        "microseconds": 102343,
+        "count": 1000
+      },
+      {
+        "name": "fft.539",
+        "microseconds": 101871,
+        "count": 1000
+      }
+    ]
+  },
+  {
+    "run": "radau5_128_8_64",
+    "summed_op_us": 255295.001005,
+    "fft_us": 59463,
+    "fft_fraction_of_summed_ops": 0.23291877931771726,
+    "fft_calls": 280,
+    "top_ops": [
+      {
+        "name": "copy_bitcast_fusion.1",
+        "microseconds": 54405,
+        "count": 48
+      },
+      {
+        "name": "select_dynamic-update-slice_fusion.4",
+        "microseconds": 29211,
+        "count": 48
+      },
+      {
+        "name": "negate_complex_fusion",
+        "microseconds": 20906,
+        "count": 48
+      },
+      {
+        "name": "add_bitcast_fusion",
+        "microseconds": 15739,
+        "count": 48
+      },
+      {
+        "name": "fft.148",
+        "microseconds": 13545,
+        "count": 48
+      },
+      {
+        "name": "fft.149",
+        "microseconds": 13228,
+        "count": 48
+      },
+      {
+        "name": "dot.64",
+        "microseconds": 9902,
+        "count": 48
+      },
+      {
+        "name": "fft.150",
+        "microseconds": 8907,
+        "count": 48
+      },
+      {
+        "name": "bitcast_subtract_fusion.2",
+        "microseconds": 8593,
+        "count": 48
+      },
+      {
+        "name": "fft.151",
+        "microseconds": 7701,
+        "count": 48
+      },
+      {
+        "name": "dot.59",
+        "microseconds": 6130,
+        "count": 48
+      },
+      {
+        "name": "dot_general.82",
+        "microseconds": 5050,
+        "count": 48
+      }
+    ]
+  },
+  {
+    "run": "rk4_128_8_64",
+    "summed_op_us": 6563.00001,
+    "fft_us": 5615,
+    "fft_fraction_of_summed_ops": 0.8555538612592506,
+    "fft_calls": 64,
+    "top_ops": [
+      {
+        "name": "fft.52",
+        "microseconds": 750,
+        "count": 8
+      },
+      {
+        "name": "fft.53",
+        "microseconds": 738,
+        "count": 8
+      },
+      {
+        "name": "fft.51",
+        "microseconds": 734,
+        "count": 8
+      },
+      {
+        "name": "fft.55",
+        "microseconds": 708,
+        "count": 8
+      },
+      {
+        "name": "fft.54",
+        "microseconds": 694,
+        "count": 8
+      },
+      {
+        "name": "fft.50",
+        "microseconds": 691,
+        "count": 8
+      },
+      {
+        "name": "fft.49",
+        "microseconds": 663,
+        "count": 8
+      },
+      {
+        "name": "fft.48",
+        "microseconds": 637,
+        "count": 8
+      },
+      {
+        "name": "multiply_add_fusion",
+        "microseconds": 189,
+        "count": 8
+      },
+      {
+        "name": "multiply_add_fusion.2",
+        "microseconds": 145,
+        "count": 8
+      },
+      {
+        "name": "multiply_add_fusion.1",
+        "microseconds": 125,
+        "count": 8
+      },
+      {
+        "name": "multiply_add_fusion.4",
+        "microseconds": 95,
+        "count": 8
+      }
+    ]
+  },
+  {
+    "run": "split_step_128_8_64",
+    "summed_op_us": 2801.000004,
+    "fft_us": 1741,
+    "fft_fraction_of_summed_ops": 0.6215637263526401,
+    "fft_calls": 16,
+    "top_ops": [
+      {
+        "name": "fft.12",
+        "microseconds": 886,
+        "count": 8
+      },
+      {
+        "name": "fft.13",
+        "microseconds": 855,
+        "count": 8
+      },
+      {
+        "name": "select_complex_fusion",
+        "microseconds": 507,
+        "count": 8
+      },
+      {
+        "name": "wrapped_multiply.2",
+        "microseconds": 164,
+        "count": 8
+      },
+      {
+        "name": "wrapped_multiply",
+        "microseconds": 156,
+        "count": 8
+      },
+      {
+        "name": "wrapped_multiply.1",
+        "microseconds": 152,
+        "count": 8
+      },
+      {
+        "name": "copy.6",
+        "microseconds": 46,
+        "count": 1
+      },
+      {
+        "name": "wrapped_add",
+        "microseconds": 18,
+        "count": 8
+      },
+      {
+        "name": "copy.2",
+        "microseconds": 8.000004,
+        "count": 8
+      },
+      {
+        "name": "multiply_bitcast_fusion",
+        "microseconds": 8,
+        "count": 1
+      },
+      {
+        "name": "copy.7",
+        "microseconds": 1,
+        "count": 1
+      }
+    ]
+  },
+  {
+    "run": "yoshida4_128_8_64",
+    "summed_op_us": 5171.000003,
+    "fft_us": 3696,
+    "fft_fraction_of_summed_ops": 0.7147553660521628,
+    "fft_calls": 48,
+    "top_ops": [
+      {
+        "name": "fft.41",
+        "microseconds": 670,
+        "count": 8
+      },
+      {
+        "name": "fft.39",
+        "microseconds": 649,
+        "count": 8
+      },
+      {
+        "name": "fft.37",
+        "microseconds": 601,
+        "count": 8
+      },
+      {
+        "name": "fft.40",
+        "microseconds": 599,
+        "count": 8
+      },
+      {
+        "name": "fft.38",
+        "microseconds": 597,
+        "count": 8
+      },
+      {
+        "name": "fft.36",
+        "microseconds": 580,
+        "count": 8
+      },
+      {
+        "name": "select_complex_fusion.2",
+        "microseconds": 297,
+        "count": 8
+      },
+      {
+        "name": "select_complex_fusion",
+        "microseconds": 296,
+        "count": 8
+      },
+      {
+        "name": "select_complex_fusion.1",
+        "microseconds": 258,
+        "count": 8
+      },
+      {
+        "name": "wrapped_multiply",
+        "microseconds": 129,
+        "count": 8
+      },
+      {
+        "name": "wrapped_multiply.2",
+        "microseconds": 91,
+        "count": 8
+      },
+      {
+        "name": "multiply_multiply_fusion.1",
+        "microseconds": 81,
+        "count": 8
+      }
+    ]
+  }
+]

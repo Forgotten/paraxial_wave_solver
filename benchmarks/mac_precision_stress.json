@@ -1,0 +1,110 @@
+[
+  {
+    "case": "kerr_absorption",
+    "method": "split_step",
+    "precision": 64,
+    "nz": 1000,
+    "finite": true,
+    "relative_field_error": 4.8415637561657895e-14,
+    "relative_intensity_error": 8.367559401529195e-14
+  },
+  {
+    "case": "kerr_absorption",
+    "method": "split_step",
+    "precision": 32,
+    "nz": 1000,
+    "finite": true,
+    "relative_field_error": 3.0195161958008553e-05,
+    "relative_intensity_error": 5.580710102943132e-05
+  },
+  {
+    "case": "kerr_absorption",
+    "method": "etdrk4",
+    "precision": 64,
+    "nz": 1000,
+    "finite": true,
+    "relative_field_error": 1.480516856704543e-10,
+    "relative_intensity_error": 2.2537509682452912e-10
+  },
+  {
+    "case": "kerr_absorption",
+    "method": "etdrk4",
+    "precision": 32,
+    "nz": 1000,
+    "finite": true,
+    "relative_field_error": 6.818863633331035e-06,
+    "relative_intensity_error": 1.3118865203804897e-05
+  },
+  {
+    "case": "kerr_absorption",
+    "method": "rk4",
+    "precision": 64,
+    "nz": 1000,
+    "finite": true,
+    "relative_field_error": 1.3871386835381853e-10,
+    "relative_intensity_error": 2.1324131929103923e-10
+  },
+  {
+    "case": "kerr_absorption",
+    "method": "rk4",
+    "precision": 32,
+    "nz": 1000,
+    "finite": true,
+    "relative_field_error": 8.137644315976703e-07,
+    "relative_intensity_error": 1.4223817792413318e-06
+  },
+  {
+    "case": "optical_root",
+    "method": "wide_angle",
+    "precision": 64,
+    "nz": 100,
+    "finite": true,
+    "relative_field_error": 7.118792825597615e-15,
+    "relative_intensity_error": 1.3875678223727092e-14
+  },
+  {
+    "case": "optical_root",
+    "method": "wide_angle",
+    "precision": 32,
+    "nz": 100,
+    "finite": true,
+    "relative_field_error": 1.5127754000041632e-06,
+    "relative_intensity_error": 2.818486790054531e-06
+  },
+  {
+    "case": "optical_root",
+    "method": "lanczos",
+    "precision": 64,
+    "nz": 100,
+    "finite": true,
+    "relative_field_error": 9.091277716699003e-11,
+    "relative_intensity_error": 6.781227329631794e-15
+  },
+  {
+    "case": "optical_root",
+    "method": "lanczos",
+    "precision": 32,
+    "nz": 100,
+    "finite": true,
+    "relative_field_error": 0.031344299614736205,
+    "relative_intensity_error": 5.197579707302028e-06
+  },
+  {
+    "case": "optical_root",
+    "method": "shifted_lanczos",
+    "precision": 64,
+    "nz": 100,
+    "finite": true,
+    "relative_field_error": 5.2033018372249976e-15,
+    "relative_intensity_error": 1.0265961622993755e-14
+  },
+  {
+    "case": "optical_root",
+    "method": "shifted_lanczos",
+    "precision": 32,
+    "nz": 100,
+    "finite": true,
+    "relative_field_error": 2.211359933767453e-06,
+    "relative_intensity_error": 4.219739441983061e-06
+  }
+]

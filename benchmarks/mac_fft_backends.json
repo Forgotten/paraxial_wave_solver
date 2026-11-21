@@ -1,0 +1,194 @@
+[
+  {
+    "backend": "jax",
+    "n": 128,
+    "precision": 64,
+    "steps": 16,
+    "median_seconds": 0.0023477909999201074,
+    "relative_error": 3.1620753633837715e-15
+  },
+  {
+    "backend": "accelerate",
+    "n": 128,
+    "precision": 64,
+    "steps": 16,
+    "median_seconds": 0.013434500000585103,
+    "relative_error": 4.7271735700801775e-15
+  },
+  {
+    "backend": "scipy_1",
+    "n": 128,
+    "precision": 64,
+    "steps": 16,
+    "median_seconds": 0.002394625000306405,
+    "relative_error": 3.1664889602434102e-15
+  },
+  {
+    "backend": "scipy_4",
+    "n": 128,
+    "precision": 64,
+    "steps": 16,
+    "median_seconds": 0.0024060420000751037,
+    "relative_error": 3.1664889602434102e-15
+  },
+  {
+    "backend": "jax",
+    "n": 128,
+    "precision": 32,
+    "steps": 16,
+    "median_seconds": 0.0011484999995445833,
+    "relative_error": 1.690359839709996e-06
+  },
+  {
+    "backend": "accelerate",
+    "n": 128,
+    "precision": 32,
+    "steps": 16,
+    "median_seconds": 0.0008832499988784548,
+    "relative_error": 1.795338686451894e-06
+  },
+  {
+    "backend": "scipy_1",
+    "n": 128,
+    "precision": 32,
+    "steps": 16,
+    "median_seconds": 0.001227666998602217,
+    "relative_error": 1.6921233729256058e-06
+  },
+  {
+    "backend": "scipy_4",
+    "n": 128,
+    "precision": 32,
+    "steps": 16,
+    "median_seconds": 0.0012122500011173543,
+    "relative_error": 1.6921233729256058e-06
+  },
+  {
+    "backend": "jax",
+    "n": 256,
+    "precision": 64,
+    "steps": 16,
+    "median_seconds": 0.005537916000321275,
+    "relative_error": 2.8053390983355616e-15
+  },
+  {
+    "backend": "accelerate",
+    "n": 256,
+    "precision": 64,
+    "steps": 16,
+    "median_seconds": 0.09656420899773366,
+    "relative_error": 5.331573737462171e-15
+  },
+  {
+    "backend": "scipy_1",
+    "n": 256,
+    "precision": 64,
+    "steps": 16,
+    "median_seconds": 0.009031875000800937,
+    "relative_error": 2.808293775905877e-15
+  },
+  {
+    "backend": "scipy_4",
+    "n": 256,
+    "precision": 64,
+    "steps": 16,
+    "median_seconds": 0.0053631670016329736,
+    "relative_error": 2.808293775905877e-15
+  },
+  {
+    "backend": "jax",
+    "n": 256,
+    "precision": 32,
+    "steps": 16,
+    "median_seconds": 0.004418249998707324,
+    "relative_error": 1.9619009448334396e-06
+  },
+  {
+    "backend": "accelerate",
+    "n": 256,
+    "precision": 32,
+    "steps": 16,
+    "median_seconds": 0.0045618330004799645,
+    "relative_error": 1.8902566387785963e-06
+  },
+  {
+    "backend": "scipy_1",
+    "n": 256,
+    "precision": 32,
+    "steps": 16,
+    "median_seconds": 0.005856792002305156,
+    "relative_error": 1.9664388063993793e-06
+  },
+  {
+    "backend": "scipy_4",
+    "n": 256,
+    "precision": 32,
+    "steps": 16,
+    "median_seconds": 0.003951540998968994,
+    "relative_error": 1.9664388063993793e-06
+  },
+  {
+    "backend": "jax",
+    "n": 512,
+    "precision": 64,
+    "steps": 16,
+    "median_seconds": 0.01766995800062432,
+    "relative_error": 3.92266516549805e-15
+  },
+  {
+    "backend": "accelerate",
+    "n": 512,
+    "precision": 64,
+    "steps": 16,
+    "median_seconds": 0.4943569999995816,
+    "relative_error": 5.628677930410336e-15
+  },
+  {
+    "backend": "scipy_1",
+    "n": 512,
+    "precision": 64,
+    "steps": 16,
+    "median_seconds": 0.0480562499978987,
+    "relative_error": 3.9246965282256474e-15
+  },
+  {
+    "backend": "scipy_4",
+    "n": 512,
+    "precision": 64,
+    "steps": 16,
+    "median_seconds": 0.026839540998480516,
+    "relative_error": 3.9246965282256474e-15
+  },
+  {
+    "backend": "jax",
+    "n": 512,
+    "precision": 32,
+    "steps": 16,
+    "median_seconds": 0.013295708999066846,
+    "relative_error": 1.9746744618653788e-06
+  },
+  {
+    "backend": "accelerate",
+    "n": 512,
+    "precision": 32,
+    "steps": 16,
+    "median_seconds": 0.023481708001781953,
+    "relative_error": 3.0485242088630527e-06
+  },
+  {
+    "backend": "scipy_1",
+    "n": 512,
+    "precision": 32,
+    "steps": 16,
+    "median_seconds": 0.029561416999058565,
+    "relative_error": 1.9892525961000076e-06
+  },
+  {
+    "backend": "scipy_4",
+    "n": 512,
+    "precision": 32,
+    "steps": 16,
+    "median_seconds": 0.01856262500223238,
+    "relative_error": 1.9892525961000076e-06
+  }
+]
