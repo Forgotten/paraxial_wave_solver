@@ -80,6 +80,15 @@ from .operators import (
 from .pml import generate_pml_profile
 from .rational import pade_coefficients
 from .steppers import make_implicit_kernel
+from .validation import (
+  check_field_shape,
+  depends_on_coordinate,
+  is_traced,
+  reject_unless,
+  step_is_resolved,
+  unresolved_message,
+  working_field,
+)
 
 # A refractive index perturbation callable: (z, medium) -> delta_n. The return
 # value must broadcast against an (nx, ny) field; a scalar suffices for a
@@ -845,7 +854,10 @@ class ParaxialWaveSolver:
     """Propagates the initial envelope psi_0 through the medium.
 
     Args:
-      psi_0: Initial complex field amplitude at z = z_0.
+      psi_0: Initial field amplitude at z = z_0, of shape (nx, ny). Real and
+             narrower dtypes are promoted to the complex dtype of the active
+             precision: complex128 under enable_x64(), otherwise complex64.
+             Propagate a batch with jax.vmap.
       z_0: Initial z position. The solver takes nz steps of size dz from here,
            so it finishes at z_0 + nz * dz.
       medium: Auxiliary data forwarded as the second argument of delta_n_fn.
@@ -901,8 +913,14 @@ class ParaxialWaveSolver:
       psi_final directly if its value there is needed.
 
     Raises:
-      ValueError: If save_every is not a positive integer divisor of nz.
+      ValueError: If save_every is not a positive integer divisor of nz, if
+        psi_0 does not match the transverse grid, or if the active precision
+        cannot resolve the propagation coordinates that delta_n_fn or
+        observable_fn would receive. When z_0 or dz is traced, the last
+        condition returns NaNs instead.
     """
+    check_field_shape(psi_0, self.sim_config)
+    psi_0 = working_field(psi_0)
     nz = self.sim_config.nz
     if not isinstance(save_every, int) or save_every < 1:
       raise ValueError(f"save_every must be positive, got {save_every}.")
@@ -915,6 +933,17 @@ class ParaxialWaveSolver:
     # and would ignore z_0 in the span entirely.
     operators = self._operators if operators is None else operators
     zs = z_0 + operators['dz'] * jnp.arange(nz)
+
+    dz = operators['dz']
+    traced = is_traced(z_0, dz)
+    farthest = (jnp.maximum if traced else max)(abs(z_0), abs(z_0 + nz * dz))
+    resolved = step_is_resolved(farthest, dz, zs.dtype)
+    if (traced or not resolved) and (
+        observable_fn is not None
+        or depends_on_coordinate(self.delta_n_fn, medium)):
+      if not traced:
+        raise ValueError(unresolved_message(farthest, dz, zs.dtype))
+      psi_0 = reject_unless(resolved, psi_0)
 
     # Three levels: groups of save blocks of steps. The group is the
     # rematerialization unit; sizing it at sqrt(nz) is what makes reverse-mode

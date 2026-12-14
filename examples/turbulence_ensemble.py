@@ -36,8 +36,8 @@ CORRELATION_LENGTH = 2e-3
 # Index-perturbation amplitude per screen. Both regimes are chosen so that the
 # resulting speckle is resolved by the transverse grid: a saturated regime
 # (strength 3e-6 here) produces a coherence radius of only one or two cells, at
-# which point the scintillation index is a discretization artefact rather than
-# a physical quantity. The ratio is reported below so that this can be checked.
+# which point the scintillation index cannot be trusted without a refinement
+# study. The ratio is reported below so that this can be checked.
 REGIMES = (
   ('weak', 5e-7),
   ('moderate', 1.1e-6),
@@ -203,7 +203,7 @@ def main():
     cells += f'{float(statistics["coherence_radius"]) / sim_config.dx:26.2f}'
   print(f"  {'coherence radius / dx':<30}{cells}")
   print("  (below roughly three cells the speckle is unresolved and the")
-  print("   scintillation index is a discretization artefact)")
+  print("   scintillation index needs a grid-refinement check)")
 
   print("\nThe long-exposure width exceeds the short-exposure width because")
   print("beam wander displaces the instantaneous pattern between")

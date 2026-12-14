@@ -57,15 +57,25 @@ Conventions
 
 import math
 from dataclasses import dataclass
-from typing import Literal, TypeAlias
+from typing import Any, Literal, TypeAlias
 
 import jax
+import numpy as np
 
 # Custom type alias for 2D/3D fields.
 Field: TypeAlias = jax.Array
 
 FD_ORDERS = (2, 4, 6)
 SPLITTING_ORDERS = (2, 4)
+
+
+def _require_finite_real(name: str, value: Any) -> None:
+  """Raises ValueError unless value is one finite real number."""
+  if np.iscomplexobj(value):
+    raise ValueError(f"{name} must be real, got {value!r}.")
+  # A comparison, unlike math.isfinite, accepts a value being differentiated.
+  if not abs(value) < math.inf:
+    raise ValueError(f"{name} must be finite, got {value!r}.")
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,6 +94,8 @@ class SimulationConfig:
     n2: Kerr coefficient. Non-zero adds an intensity-dependent index
         n2 * |psi|**2 to the medium, turning the propagation into a nonlinear
         Schroedinger equation. Zero (the default) is the linear problem.
+        Must be real: an imaginary part is two-photon absorption or gain,
+        which the split-step Kerr flow does not integrate.
   """
   nx: int
   ny: int
@@ -102,8 +114,10 @@ class SimulationConfig:
         raise ValueError(f"{name} must be a positive integer, got {value!r}.")
     for name in ('dx', 'dy', 'dz', 'wavelength', 'n0'):
       value = getattr(self, name)
-      if not value > 0:
+      _require_finite_real(name, value)
+      if value <= 0:
         raise ValueError(f"{name} must be positive, got {value!r}.")
+    _require_finite_real('n2', self.n2)
 
   @property
   def k0(self) -> float:
@@ -163,6 +177,7 @@ class PMLConfig:
         raise ValueError(
           f"{name} must be a non-negative integer, got {value!r}."
         )
+    _require_finite_real('strength', self.strength)
     if self.strength < 0:
       raise ValueError(
         f"strength must be non-negative, got {self.strength!r}."

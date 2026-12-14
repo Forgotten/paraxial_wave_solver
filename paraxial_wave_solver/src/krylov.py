@@ -12,6 +12,7 @@ import jax
 import jax.numpy as jnp
 
 from .config import Field
+from .validation import reject_unless
 
 
 class KrylovResult(NamedTuple):
@@ -111,23 +112,32 @@ def square_root_action(
 
 def make_lanczos_kernel(config, laplacian, delta_n_fn):
   """Midpoint-frozen full-index one-way root with outgoing evanescent decay.
+
+  The basis is built for the shifted operator S = H - k^2, which has the same
+  Krylov space as H, and the carrier is removed through the identity
+  sqrt(k^2 + s) - k = s / (sqrt(k^2 + s) + k). Forming H and subtracting k
+  afterwards loses the propagation phase in float32 at optical wavelengths,
+  where k^2 exceeds the rest of H by many orders of magnitude.
   """
 
   def step(psi, z, operators, medium):
     h, k0, n0 = operators['dz'], operators['k0'], operators['n0']
+    k = k0*n0
     index = 0. if delta_n_fn is None else delta_n_fn(z+h/2, medium)
+    # Equals k0^2 * ((n0 + index)^2 - n0^2), without the cancellation.
+    potential = k0**2*index*(2*n0+index)
 
-    def helmholtz(field):
-      return laplacian(field, operators)+k0**2*(n0+index)**2*field
+    def shifted(field):
+      return laplacian(field, operators)+potential*field
 
     def multiplier(values):
-      return jnp.exp(1j*h*(jnp.sqrt(values+0j)-k0*n0))
+      return jnp.exp(1j*h*values/(jnp.sqrt(k**2+values+0j)+k))
 
     result = hermitian_function_action(
-      helmholtz, psi, multiplier, krylov_dim=config.krylov_dim,
+      shifted, psi, multiplier, krylov_dim=config.krylov_dim,
       rtol=config.krylov_rtol,
     )
     valid = result.converged & jnp.all(jnp.imag(index) == 0)
-    return jnp.where(valid, result.solution, jnp.nan+1j*jnp.nan)
+    return reject_unless(valid, result.solution)
 
   return step

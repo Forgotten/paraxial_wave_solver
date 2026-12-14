@@ -44,7 +44,7 @@ def _second_moment_width(sim_config, psi):
 
 
 # --------------------------------------------------------------------------
-# Backwards compatibility
+# Backwards compatibility.
 # --------------------------------------------------------------------------
 
 def test_new_options_default_to_previous_behaviour():
@@ -81,7 +81,7 @@ def test_splitting_order_two_matches_a_plain_strang_step():
 
 
 # --------------------------------------------------------------------------
-# Higher-order splitting
+# Higher-order splitting.
 # --------------------------------------------------------------------------
 
 def test_splitting_weights_sum_to_one():
@@ -169,7 +169,7 @@ def test_yoshida_beats_strang_at_the_same_step(x64):
 
 
 # --------------------------------------------------------------------------
-# Wide-angle propagator
+# Wide-angle propagator.
 # --------------------------------------------------------------------------
 
 def test_wide_angle_matches_paraxial_for_a_narrow_beam(x64):
@@ -248,7 +248,7 @@ def test_wide_angle_decays_evanescent_components(x64):
 
 
 # --------------------------------------------------------------------------
-# Kerr nonlinearity
+# Kerr nonlinearity.
 # --------------------------------------------------------------------------
 
 def test_kerr_is_inert_when_n2_is_zero():
@@ -304,7 +304,7 @@ def test_kerr_self_focuses_and_self_defocuses(stepper, extra, x64):
 
 
 # --------------------------------------------------------------------------
-# Complex refractive index
+# Complex refractive index.
 # --------------------------------------------------------------------------
 
 def test_complex_delta_n_absorbs_at_the_analytic_rate(x64):
@@ -352,7 +352,7 @@ def test_complex_delta_n_works_with_rk4(x64):
 
 
 # --------------------------------------------------------------------------
-# Dealiasing
+# Dealiasing.
 # --------------------------------------------------------------------------
 
 def test_dealias_removes_out_of_band_energy(x64):
@@ -390,7 +390,7 @@ def test_dealias_removes_out_of_band_energy(x64):
 
 
 # --------------------------------------------------------------------------
-# Configuration validation
+# Configuration validation.
 # --------------------------------------------------------------------------
 
 @pytest.mark.parametrize("kwargs", [

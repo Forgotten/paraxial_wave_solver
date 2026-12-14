@@ -41,7 +41,8 @@ assert jnp.all(jnp.isfinite(field))
 ```
 
 Fixed-step propagation supports gradients via the shared implicit linear-solve
-rule. Both forward and transpose solves must converge. Tighten `linear_rtol`
+rule. The adjoint solve transposes the stage blocks of the preconditioner and
+has its own convergence check; failure returns NaNs. Tighten `linear_rtol`
 below the desired propagation accuracy and verify directional derivatives.
 `solve_adaptive` supports these methods using orders four and five; its host
 controller remains nondifferentiable and its tolerances do not replace the

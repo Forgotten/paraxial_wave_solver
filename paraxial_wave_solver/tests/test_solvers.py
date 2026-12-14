@@ -22,7 +22,7 @@ def _centered_gaussian(sim_config, width=1.0):
 
 
 # --------------------------------------------------------------------------
-# Conservation and basic behaviour
+# Conservation and basic behaviour.
 # --------------------------------------------------------------------------
 
 def test_energy_conservation_vacuum():
@@ -76,7 +76,7 @@ def test_jit_consistency():
 
 
 # --------------------------------------------------------------------------
-# Accuracy of each solver family against the analytical vacuum solution
+# Accuracy of each solver family against the analytical vacuum solution.
 # --------------------------------------------------------------------------
 
 @pytest.mark.parametrize(
@@ -154,7 +154,7 @@ def test_split_step_is_second_order_in_z(x64):
 
 
 # --------------------------------------------------------------------------
-# z_0 handling
+# z_0 handling.
 # --------------------------------------------------------------------------
 
 def test_chained_solves_match_single_run(x64):
@@ -222,7 +222,7 @@ def test_z_grid_uses_exact_dz_spacing():
 
 
 # --------------------------------------------------------------------------
-# PML
+# PML.
 # --------------------------------------------------------------------------
 
 def test_pml_absorbs_more_than_it_reflects(x64):
@@ -319,7 +319,7 @@ def test_complex_stretching_runs_and_absorbs():
 
 
 # --------------------------------------------------------------------------
-# History control
+# History control.
 # --------------------------------------------------------------------------
 
 def test_history_indexing_and_save_every(x64):
@@ -368,7 +368,7 @@ def test_save_every_must_divide_nz():
 
 
 # --------------------------------------------------------------------------
-# Medium handling
+# Medium handling.
 # --------------------------------------------------------------------------
 
 def test_medium_argument_avoids_recompilation():
@@ -461,7 +461,7 @@ def test_propagate_matches_solver():
 
 
 # --------------------------------------------------------------------------
-# Configuration validation
+# Configuration validation.
 # --------------------------------------------------------------------------
 
 def test_split_step_requires_spectral():
@@ -550,7 +550,7 @@ def test_unstable_rk4_step_warns():
 
 
 # --------------------------------------------------------------------------
-# The documented equation
+# The documented equation.
 # --------------------------------------------------------------------------
 
 def _documented_rhs(psi, sim_config, delta_n, sigma):
@@ -632,7 +632,7 @@ def test_solver_integrates_the_documented_equation(
 
 
 # --------------------------------------------------------------------------
-# PML profile shape
+# PML profile shape.
 # --------------------------------------------------------------------------
 
 @pytest.mark.parametrize("order", [1, 2, 3])

@@ -49,7 +49,7 @@ def _turbulence_solver(nx=32, nz=8):
 
 
 # --------------------------------------------------------------------------
-# The driver is a pure reorganization of work
+# The driver is a pure reorganization of work.
 # --------------------------------------------------------------------------
 
 def test_ensemble_matches_serial_loop(x64):
@@ -121,7 +121,7 @@ def test_typed_prng_keys_are_accepted():
 
 
 # --------------------------------------------------------------------------
-# Memory
+# Memory.
 # --------------------------------------------------------------------------
 
 def test_ensemble_peak_memory_is_flat_in_n():
@@ -150,7 +150,7 @@ def test_ensemble_peak_memory_is_flat_in_n():
 
 
 # --------------------------------------------------------------------------
-# Composition with the rest of the package
+# Composition with the rest of the package.
 # --------------------------------------------------------------------------
 
 def test_ensemble_is_jittable_and_differentiable(x64):
@@ -217,7 +217,7 @@ def test_ensemble_history_of_fields_has_a_realization_axis(x64):
 
 
 # --------------------------------------------------------------------------
-# Rejected inputs
+# Rejected inputs.
 # --------------------------------------------------------------------------
 
 def test_empty_ensemble_is_rejected():
@@ -248,7 +248,7 @@ def test_donation_is_rejected():
 
 
 # --------------------------------------------------------------------------
-# Bootstrap standard error
+# Bootstrap standard error.
 # --------------------------------------------------------------------------
 
 def test_bootstrap_recovers_the_standard_error_of_a_mean(x64):

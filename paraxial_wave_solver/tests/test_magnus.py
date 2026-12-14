@@ -133,7 +133,8 @@ def test_selected_cost_and_remainder_budget(x64):
             / math.factorial(int(plan.degree)+1))
     assert tail <= 1e-12/256*(1+1e-12)
   assert not exponential_plan(1e10, max_substeps=1).valid
-  assert exponential_plan(0.).operator_evaluations == 0
+  # A zero generator still needs one action, to carry its derivative.
+  assert exponential_plan(0.).substeps == 1
 
 
 def test_action_tolerance_refinement(x64):
@@ -164,3 +165,36 @@ def test_action_selection_gradient_and_float32(x64):
   for kwargs in ({'exponential_rtol': 0}, {'exponential_backend': 'unknown'}):
     with pytest.raises(ValueError):
       pws.SolverConfig(method='spectral', stepper='magnus4', **kwargs)
+
+
+@pytest.mark.parametrize('backend', ['adaptive_taylor', 'fixed_taylor'])
+def test_zero_generator_keeps_its_derivative(backend, x64):
+  """At a = 0, d/da exp(a B) v = B v although exp(0) v = v."""
+  matrix = jnp.array([[0., 2j, 0.], [1., -.3, 1.], [0., .5, -2.]])
+  field = jnp.array([1., 2j, -.3])
+
+  def action(a):
+    bound = jnp.abs(a)*jnp.linalg.norm(matrix)
+    return exponential_action(lambda u: a*(matrix@u), field, bound,
+                              backend=backend)
+
+  value, derivative = jax.jvp(action, (0.,), (1.,))
+  assert value == pytest.approx(field, rel=0, abs=0)
+  assert derivative == pytest.approx(matrix@field, rel=1e-14, abs=1e-14)
+
+
+def test_single_cell_index_gradient_at_zero(x64):
+  """A single cell has no diffraction, so the generator vanishes."""
+  sim = pws.SimulationConfig(1, 1, 1., 1., .1, 1, 1.)
+  solver = pws.ParaxialWaveSolver(
+    sim, pws.SolverConfig(method='spectral', stepper='magnus4'),
+    pws.PMLConfig(0, 0), lambda z, m: m,
+  )
+
+  def imaginary_part(index):
+    out, _ = solver.solve(jnp.ones((1, 1), dtype=complex), medium=index,
+                          return_history=False)
+    return out[0, 0].imag
+
+  assert jax.grad(imaginary_part)(0.) == pytest.approx(sim.k0*sim.dz,
+                                                       rel=1e-12)

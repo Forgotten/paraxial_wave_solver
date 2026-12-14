@@ -26,7 +26,7 @@ def _power(psi, sim_config):
 
 
 # --------------------------------------------------------------------------
-# Special function evaluation
+# Special function evaluation.
 # --------------------------------------------------------------------------
 
 @pytest.mark.parametrize("n", [0, 1, 2, 5, 10, 20])
@@ -71,7 +71,7 @@ def test_hermite_high_order_is_stable_in_float32():
 
 
 # --------------------------------------------------------------------------
-# Normalization
+# Normalization.
 # --------------------------------------------------------------------------
 
 @pytest.mark.parametrize("w0", [1.0, 2.0, 3.0])
@@ -141,7 +141,7 @@ def test_laguerre_gaussian_power_normalization():
 
 
 # --------------------------------------------------------------------------
-# Mode relationships
+# Mode relationships.
 # --------------------------------------------------------------------------
 
 def test_lg_p0_l0_matches_gaussian(x64):
@@ -225,7 +225,7 @@ def test_beams_are_jittable_and_vmappable_over_z():
 
 
 # --------------------------------------------------------------------------
-# Propagation
+# Propagation.
 # --------------------------------------------------------------------------
 
 @pytest.mark.parametrize("mode", [(0, 1), (1, 4), (0, -6), (1, 9)])
@@ -322,3 +322,38 @@ def test_gaussian_beam_tilt_applies_a_linear_phase(kx0, ky0, x64):
   y = jnp.arange(sim_config.ny) * sim_config.dy
   expected = jnp.exp(1j * (kx0 * x[:, None] + ky0 * y[None, :]))
   assert tilted == pytest.approx(straight * expected, rel=1e-5, abs=1e-10)
+
+
+def test_tilted_gaussian_matches_propagation(x64):
+  """Away from the waist a tilted beam drifts and gains a uniform phase.
+
+  Both tilts are nonzero and unequal, the grid is anisotropic and n0 is not
+  one, so the drift k-vector, its axes and the background k are all checked.
+  """
+  sim_config = SimulationConfig(
+    nx=160, ny=128, dx=0.3, dy=0.4, dz=2.0, nz=10, wavelength=1.0, n0=1.2
+  )
+  solver = ParaxialWaveSolver(
+    sim_config, SolverConfig(method='spectral', stepper='split_step'),
+    NO_PML,
+  )
+  beam = dict(w0=4.0, kx0=0.6, ky0=-0.4, x0=20.0, envelope_only=True)
+  psi, _ = solver.solve(gaussian_beam(sim_config, **beam),
+                        return_history=False)
+  expected = gaussian_beam(sim_config, z=sim_config.lz, **beam)
+
+  assert psi == pytest.approx(expected, rel=0, abs=1e-9)
+
+
+def test_gaussian_beam_accepts_traced_tilt(x64):
+  """The tilt can be differentiated, including at zero."""
+  sim_config = SimulationConfig(
+    nx=64, ny=64, dx=0.3, dy=0.3, dz=1.0, nz=1, wavelength=1.0
+  )
+
+  def drift(kx0):
+    psi = gaussian_beam(sim_config, w0=2.0, z=3.0, kx0=kx0)
+    x = jnp.arange(64)[:, None] * 0.3
+    return jnp.sum(x * jnp.abs(psi)**2) / jnp.sum(jnp.abs(psi)**2)
+
+  assert jax.grad(drift)(0.0) == pytest.approx(3.0 / sim_config.k, rel=1e-6)

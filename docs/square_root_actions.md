@@ -27,6 +27,11 @@ Kerr and all PML/stretching are rejected. A complex index passed through a
 traced callback produces NaNs. Negative eigenvalues use the positive-imaginary
 square root, giving outgoing evanescent **decay** for a positive range step.
 
+The basis is built for the shifted operator `S = H - k**2`, and the carrier is
+removed through `sqrt(k**2 + s) - k = s / (sqrt(k**2 + s) + k)`. This keeps the
+propagation phase in float32 at optical wavelengths, where `k**2` exceeds the
+rest of `H` by many orders of magnitude.
+
 ## Standalone square-root action
 
 `pws.square_root_action(matvec, field, krylov_dim=32, rtol=1e-6)` returns a

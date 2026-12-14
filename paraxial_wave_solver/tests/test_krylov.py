@@ -177,3 +177,33 @@ def test_invalid_krylov_configuration(kwargs):
   with pytest.raises(ValueError):
     pws.SolverConfig(method='spectral', stepper='lanczos',
                      propagator='helmholtz', **kwargs)
+
+
+@pytest.mark.parametrize('method', ['spectral', 'finite_difference'])
+@pytest.mark.parametrize('index', [0.0, 2e-6])
+def test_optical_phase_survives_float32(method, index):
+  """Single precision keeps the propagation phase at 632.8 nm.
+
+  Here k^2 is about 1e14 while the transverse operator is at most 1e11, so
+  forming their sum and subtracting k afterwards loses the phase. The
+  intensity does not reveal it: the error is a pure phase on a plane wave.
+  """
+  n = 16
+  sim = pws.SimulationConfig(n, n, 1e-5, 1e-5, 1e-3, 100, 632.8e-9, n0=1.33)
+  config = pws.SolverConfig(method=method, stepper='lanczos',
+                            propagator='helmholtz', krylov_dim=16,
+                            krylov_rtol=2e-5)
+  wave = np.exp(2j*np.pi*np.arange(n)[:, None]/n)*np.ones((1, n))
+  solver = pws.ParaxialWaveSolver(sim, config, pws.PMLConfig(0, 0),
+                                  lambda z, m: m)
+  out, _ = solver.solve(jnp.asarray(wave, jnp.complex64),
+                        medium=jnp.float32(index), return_history=False)
+
+  q = 2*np.pi/sim.lx
+  symbol = (-q*q if method == 'spectral'
+            else -4*np.sin(q*sim.dx/2)**2/sim.dx**2)
+  shift = symbol+sim.k0**2*index*(2*sim.n0+index)
+  phase = sim.lz*shift/(np.sqrt(sim.k**2+shift)+sim.k)
+  exact = wave*np.exp(1j*phase)
+  assert out.dtype == jnp.complex64
+  assert np.linalg.norm(out-exact)/np.linalg.norm(exact) < 2e-5

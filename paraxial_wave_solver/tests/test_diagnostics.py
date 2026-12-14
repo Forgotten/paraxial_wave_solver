@@ -32,7 +32,7 @@ def grid():
 
 
 # --------------------------------------------------------------------------
-# Moments
+# Moments.
 # --------------------------------------------------------------------------
 
 def test_total_power_matches_direct_integral(grid, x64):
@@ -74,7 +74,7 @@ def test_second_moments_cross_term_vanishes_for_a_circular_beam(grid, x64):
 
 
 # --------------------------------------------------------------------------
-# Beam quality
+# Beam quality.
 # --------------------------------------------------------------------------
 
 def test_m_squared_of_a_fundamental_gaussian_is_one(grid, x64):
@@ -120,7 +120,7 @@ def test_m_squared_of_laguerre_gaussian_modes(x64):
 
 
 # --------------------------------------------------------------------------
-# Comparisons against a reference beam
+# Comparisons against a reference beam.
 # --------------------------------------------------------------------------
 
 def test_overlap_is_one_for_identical_fields_and_zero_for_orthogonal(
@@ -159,7 +159,7 @@ def test_strehl_ratio_drops_under_aberration(grid, x64):
 
 
 # --------------------------------------------------------------------------
-# Scintillation and encircled power
+# Scintillation and encircled power.
 # --------------------------------------------------------------------------
 
 def test_scintillation_index_of_a_uniform_field_is_zero(x64):
@@ -199,7 +199,7 @@ def test_encircled_power_of_a_gaussian(grid, x64):
 
 
 # --------------------------------------------------------------------------
-# Use inside the propagation loop
+# Use inside the propagation loop.
 # --------------------------------------------------------------------------
 
 def test_observable_fn_records_diagnostics_without_the_field_history(x64):
@@ -293,7 +293,7 @@ def test_scintillation_index_mask_restricts_the_average(x64):
 
 
 # --------------------------------------------------------------------------
-# Ensemble statistics
+# Ensemble statistics.
 # --------------------------------------------------------------------------
 
 def _displaced_gaussians(grid, offsets, w0=1.0):

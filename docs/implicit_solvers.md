@@ -179,14 +179,22 @@ assert bool(result.converged)
 ```
 
 For nonzero `rhs`, the checked residual is `norm(A*x-rhs)/norm(rhs)`; for zero
-`rhs`, it is the absolute residual. Failure returns the candidate in this
+`rhs`, it is the absolute residual. The iteration stops on this same residual,
+not on the preconditioned one. Failure returns the candidate in this
 utility, whereas propagation replaces the failed field with NaNs.
 
 ## Differentiation and parameter overrides
 
-JAX differentiates the linear system implicitly. Both the forward and transpose
-solves must converge for reliable derivatives; the reported residual checks
-only the forward solve. Check gradients against central directional differences
+The linear system is differentiated implicitly. Forward mode solves one further
+system with the same matrix, and reverse mode one with its transpose. Each of
+these starts from zero, applies `linear_rtol` relative to its own right-hand
+side, and in reverse mode uses the transposed preconditioner, so gradients do
+not depend on how the objective is scaled. A derivative solve that does not
+converge returns NaNs, as does the gradient of a rejected forward step; neither
+is reported as zero. In float32 a derivative solve is accepted at 64 units of
+roundoff (about 8e-6) when `linear_rtol` is smaller than that. The residual
+reported by `solve_linear_system` still describes only the forward solve.
+Check gradients against central directional differences
 and repeat with tighter tolerances. Padé additionally differentiates its
 coefficient construction, so ill-conditioned coefficients can impair gradients.
 

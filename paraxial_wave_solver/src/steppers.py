@@ -8,6 +8,7 @@ import jax.numpy as jnp
 from .config import Field, SolverConfig
 from .linear_solvers import solve_linear_system
 from .rational import polynomial_action
+from .validation import reject_unless
 
 
 def make_implicit_kernel(
@@ -75,6 +76,6 @@ def make_implicit_kernel(
                & jnp.all(jnp.isfinite(numerator))
                & jnp.all(jnp.isfinite(denominator))
                & jnp.any(numerator != 0))
-    return jnp.where(valid, result.solution, jnp.nan + 1j * jnp.nan)
+    return reject_unless(valid, result.solution)
 
   return step

@@ -32,7 +32,9 @@ of `exponential_rtol / exponential_max_substeps`. The bound used is
 The spectral Laplacian bound is the largest transverse squared wavenumber;
 periodic FD uses the absolute stencil row sum. No dense transverse matrix is
 built. `exponential_plan` returns the degree, repeated actions, matvec count,
-and capacity validity for diagnostics. A zero norm requires no operator actions.
+and capacity validity for diagnostics. A zero norm still takes one action: the
+result is the identity, but its derivative with respect to the generator is not
+zero.
 
 This is a local truncation budget, **not a certified final relative error**:
 errors can accumulate and be amplified, and float32 cannot meet float64-level

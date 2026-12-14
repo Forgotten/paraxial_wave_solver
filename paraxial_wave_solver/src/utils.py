@@ -15,11 +15,13 @@ jitted and vmapped over the propagation distance.
 """
 
 import math
+from typing import Any
 
 import jax
 import jax.numpy as jnp
 
 from .config import Field, SimulationConfig
+from .validation import is_traced
 
 
 def _hermite_h(n: int, x: Field) -> Field:
@@ -159,13 +161,18 @@ def gaussian_beam(
   Laguerre- and Hermite-Gaussian generators are power-normalized instead; see
   their docstrings.
 
+  A tilt multiplies the z=0 field by exp(1j * (kx0 * x + ky0 * y)). By the
+  Galilean symmetry of the paraxial equation, the beam then drifts by
+  z * (kx0, ky0) / k and gains the phase -z * (kx0^2 + ky0^2) / (2 * k). This
+  is the paraxial solution, not a rotated beam of the Helmholtz equation.
+
   Args:
     sim_config: Simulation configuration.
     w0: Beam waist radius (1/e^2 intensity radius) at z=0.
     z: Propagation distance along the z-axis.
     power: Optional total optical power to normalize the beam to.
-    x0: Centre x-position (default: lx / 2).
-    y0: Centre y-position (default: ly / 2).
+    x0: Centre x-position at z=0 (default: lx / 2).
+    y0: Centre y-position at z=0 (default: ly / 2).
     kx0: Transverse wavenumber in x (tilt).
     ky0: Transverse wavenumber in y (tilt).
     envelope_only: If True, omit the carrier phase exp(1j * k * z).
@@ -173,14 +180,19 @@ def gaussian_beam(
   Returns:
     psi: Complex field array of shape (nx, ny).
   """
-  frame = _BeamFrame(sim_config, w0, z, x0, y0)
+  k = sim_config.k
+  x0 = sim_config.lx / 2.0 if x0 is None else x0
+  y0 = sim_config.ly / 2.0 if y0 is None else y0
+  frame = _BeamFrame(
+    sim_config, w0, z, x0 + z * kx0 / k, y0 + z * ky0 / k,
+  )
 
   psi = (w0 * frame.amplitude) * frame.gouy * frame.gaussian
 
-  if kx0 != 0.0 or ky0 != 0.0:
-    x = jnp.arange(sim_config.nx) * sim_config.dx
-    y = jnp.arange(sim_config.ny) * sim_config.dy
-    psi = psi * jnp.exp(1j * (kx0 * x[:, None] + ky0 * y[None, :]))
+  x = jnp.arange(sim_config.nx)[:, None] * sim_config.dx
+  y = jnp.arange(sim_config.ny)[None, :] * sim_config.dy
+  drift_phase = z * (kx0**2 + ky0**2) / (2 * k)
+  psi = psi * jnp.exp(1j * (kx0 * x + ky0 * y - drift_phase))
 
   psi = _apply_carrier(psi, frame.k, z, envelope_only)
   return _apply_power(psi, sim_config, power)
@@ -315,6 +327,56 @@ def _k_grids_3d(sim_config: SimulationConfig, real_z: bool = False):
   return kx[:, None, None], ky[None, :, None], kz[None, None, :]
 
 
+def _scale_fluctuation(
+  field: Field,
+  strength: Any,
+  correlation_length: Any,
+  extents: tuple[tuple[int, float], ...],
+) -> Field:
+  """Scales filtered noise to a target standard deviation.
+
+  The grid must support at least one varying mode that survives the filter.
+  Otherwise the realized deviation is zero or roundoff, and dividing by it
+  yields NaNs or amplified rounding errors.
+
+  Args:
+    field: Filtered noise, including its mean.
+    strength: Target standard deviation.
+    correlation_length: Correlation length used by the filter.
+    extents: Pairs (number of points, physical length), one per axis.
+
+  Returns:
+    The scaled field. Unrealizable requests raise ValueError when the
+    arguments are concrete, and return NaNs when they are traced. Zero
+    strength always returns zeros.
+  """
+  lowest = min(
+    (2 * math.pi / length for points, length in extents if points > 1),
+    default=math.inf,
+  )
+  # The filter amplitude of the lowest varying mode, relative to the mean mode,
+  # must stay clear of roundoff.
+  largest_exponent = -math.log(100 * float(jnp.finfo(field.dtype).eps))
+  exponent = (lowest * correlation_length) * (lowest * correlation_length) / 8
+  realizable = exponent < largest_exponent
+
+  if not is_traced(strength, correlation_length):
+    if strength == 0:
+      return jnp.zeros_like(field)
+    if not realizable:
+      raise ValueError(
+        f"No fluctuation of strength {strength!r} can be realized: "
+        f"correlation_length={correlation_length!r} leaves no varying mode "
+        f"on a grid of {tuple(points for points, _ in extents)} points."
+      )
+
+    return field * (strength / jnp.std(field))
+
+  deviation = jnp.where(realizable, jnp.std(field), 1.0)
+  invalid = jnp.where(jnp.asarray(strength) == 0, 0.0, jnp.nan)
+  return jnp.where(realizable, field * (strength / deviation), invalid)
+
+
 def random_medium(
   sim_config: SimulationConfig,
   correlation_length: float,
@@ -323,10 +385,12 @@ def random_medium(
 ) -> Field:
   """Generates a Gaussian random refractive index perturbation.
 
-  The field is sampled directly in the Fourier domain: the transform of white
-  noise is white noise, so the forward FFT that a filter-the-noise formulation
-  would need is unnecessary. Combined with a real-output inverse transform this
-  roughly halves both the transform count and the peak memory.
+  Real white noise is filtered by the square root of the target spectrum. The
+  forward transform of real noise supplies the Hermitian symmetry that a
+  real-output inverse requires. Independent complex draws on the reduced
+  half-spectrum do not: the inverse discards the part that breaks the symmetry
+  on its boundary planes, halving the power there and making the medium
+  anisotropic.
 
   Args:
     sim_config: Simulation configuration.
@@ -336,6 +400,11 @@ def random_medium(
 
   Returns:
     delta_n: Real array of shape (nx, ny, nz).
+
+  Raises:
+    ValueError: If strength is nonzero but the grid cannot represent a
+      fluctuation: it has a single cell, or the correlation length exceeds
+      the domain so far that only the mean survives the filter.
   """
   kx, ky, kz = _k_grids_3d(sim_config, real_z=True)
   k_squared = kx**2 + ky**2 + kz**2
@@ -344,16 +413,13 @@ def random_medium(
   # amplitude filter is its square root.
   amplitude = jnp.exp(-k_squared * correlation_length**2 / 8.0)
 
-  key_r, key_i = jax.random.split(key)
-  shape = amplitude.shape
-  noise_k = (
-    jax.random.normal(key_r, shape) + 1j * jax.random.normal(key_i, shape)
-  )
-
-  delta_n = jnp.fft.irfftn(
-    noise_k * amplitude, s=(sim_config.nx, sim_config.ny, sim_config.nz)
-  )
-  return delta_n * (strength / jnp.std(delta_n))
+  shape = (sim_config.nx, sim_config.ny, sim_config.nz)
+  noise_k = jnp.fft.rfftn(jax.random.normal(key, shape))
+  delta_n = jnp.fft.irfftn(noise_k * amplitude, s=shape)
+  return _scale_fluctuation(delta_n, strength, correlation_length, (
+    (sim_config.nx, sim_config.lx), (sim_config.ny, sim_config.ly),
+    (sim_config.nz, sim_config.lz),
+  ))
 
 
 def phase_screen(
@@ -391,6 +457,10 @@ def phase_screen(
 
   Returns:
     A real (nx, ny) array.
+
+  Raises:
+    ValueError: If strength is nonzero but the grid cannot represent a
+      fluctuation; see `random_medium`.
   """
   kx = 2 * jnp.pi * jnp.fft.fftfreq(sim_config.nx, d=sim_config.dx)
   ky = 2 * jnp.pi * jnp.fft.rfftfreq(sim_config.ny, d=sim_config.dy)
@@ -398,16 +468,13 @@ def phase_screen(
 
   amplitude = jnp.exp(-k_squared * correlation_length**2 / 8.0)
 
-  key_real, key_imag = jax.random.split(key)
-  shape = amplitude.shape
-  noise = (
-    jax.random.normal(key_real, shape)
-    + 1j * jax.random.normal(key_imag, shape)
-  )
-  screen = jnp.fft.irfft2(
-    noise * amplitude, s=(sim_config.nx, sim_config.ny)
-  )
-  return screen * (strength / jnp.std(screen))
+  # Filtering real noise keeps the half-spectrum Hermitian; see random_medium.
+  shape = (sim_config.nx, sim_config.ny)
+  noise_k = jnp.fft.rfft2(jax.random.normal(key, shape))
+  screen = jnp.fft.irfft2(noise_k * amplitude, s=shape)
+  return _scale_fluctuation(screen, strength, correlation_length, (
+    (sim_config.nx, sim_config.lx), (sim_config.ny, sim_config.ly),
+  ))
 
 
 def random_medium_spectral(

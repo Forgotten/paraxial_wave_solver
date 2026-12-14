@@ -51,7 +51,7 @@ def _on_axis_weight(sim_config: pws.SimulationConfig) -> pws.Field:
 
 
 # --------------------------------------------------------------------------
-# Part A: where in the volume does a perturbation matter?
+# Part A: where in the volume does a perturbation matter?.
 # --------------------------------------------------------------------------
 
 def sensitivity_volume(
@@ -84,7 +84,7 @@ def sensitivity_volume(
 
 
 # --------------------------------------------------------------------------
-# Part B: design a phase mask
+# Part B: design a phase mask.
 # --------------------------------------------------------------------------
 
 def optimize_phase_mask(

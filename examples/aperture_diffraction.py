@@ -119,26 +119,26 @@ def get_square_aperture_analytical(
     factor = (1 - 1j) / 2.0
     return factor * (C + 1j * S)
 
-  Ux = fresnel_envelope(dx, width, z, sim_config.k0)
-  Uy = fresnel_envelope(dy, width, z, sim_config.k0)
+  # The wavenumber in the background medium, k0 * n0.
+  Ux = fresnel_envelope(dx, width, z, sim_config.k)
+  Uy = fresnel_envelope(dy, width, z, sim_config.k)
 
   if smooth_sigma > 0:
     # Convolve 1D results with Gaussian kernel using FFT (Circular Convolution)
     # to match the periodic boundary conditions of the spectral solver.
 
-    # Construct kernel on the grid.
-    x_kernel = jnp.arange(sim_config.nx) * sim_config.dx
-    # Wrap coordinates: [0, 1, ..., L/2, -L/2, ..., -1].
-    x_kernel = jnp.where(
-      x_kernel > sim_config.lx / 2, x_kernel - sim_config.lx, x_kernel
-    )
+    def smooth(pattern, spacing):
+      # Each axis needs its own kernel, for its own spacing and length.
+      length = pattern.size * spacing
+      offset = jnp.arange(pattern.size) * spacing
+      # Wrap coordinates: [0, 1, ..., L/2, -L/2, ..., -1].
+      offset = jnp.where(offset > length / 2, offset - length, offset)
+      kernel = jnp.exp(-offset**2 / (2 * smooth_sigma**2))
+      kernel = kernel / jnp.sum(kernel)
+      return jnp.fft.ifft(jnp.fft.fft(pattern) * jnp.fft.fft(kernel))
 
-    kernel = jnp.exp(-x_kernel**2 / (2 * smooth_sigma**2))
-    kernel = kernel / jnp.sum(kernel) # Normalize.
-
-    # FFT Convolution.
-    Ux = jnp.fft.ifft(jnp.fft.fft(Ux) * jnp.fft.fft(kernel))
-    Uy = jnp.fft.ifft(jnp.fft.fft(Uy) * jnp.fft.fft(kernel))
+    Ux = smooth(Ux, sim_config.dx)
+    Uy = smooth(Uy, sim_config.dy)
 
   return jnp.outer(Ux, Uy)
 

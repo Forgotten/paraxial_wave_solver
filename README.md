@@ -488,9 +488,9 @@ response; for small problems compare with a dense eigendecomposition.
 Both implicit kernels return NaNs on failed residual checks. Padé also returns
 NaNs for a complex medium supplied through a traced callback. For diagnostics,
 `src.linear_solvers.solve_linear_system` returns the candidate, relative
-residual, and convergence flag. Gradients use JAX's implicit linear-solve
-rule; both forward and transpose solves must converge. Tighten tolerances and
-check directional derivatives for an inverse problem.
+residual, and convergence flag. Gradients are implicit: the derivative solves
+have their own tolerance and convergence check, and return NaNs on failure.
+Tighten tolerances and check directional derivatives for an inverse problem.
 
 Run `python examples/implicit_propagation.py` for independent dense-reference
 checks and a convergence figure.
@@ -516,6 +516,10 @@ interface. Existing default methods are unchanged.
 | Compatibility guards | Wide-angle with Yoshida order 4 is rejected; an outer PML with Yoshida warns that overall order is 2 |
 | Order-zero absorber | The constant-depth profile remains zero in the interior |
 | Corrected examples | Intensity plots use squared amplitude; the tilted paraxial reference uses `qx/k` drift; turbulence diagnostics use a reference at the same plane and include the final plane |
+
+| Input checks | Non-finite configuration values, complex `n2`, mismatched field shapes, unresolved float32 coordinates or knots, and random media the grid cannot represent raise `ValueError` |
+| Implicit solves | The iteration stops on the true residual; previously it could stop early and reject a step that would have converged |
+| Implicit gradients | Independent of objective scaling, with a transposed preconditioner; failed solves give NaNs rather than zeros |
 
 The convergence examples and regression tests cover these additions. Nonperiodic
 discretizations and rational Krylov/AAA actions remain planned extensions.
@@ -589,8 +593,8 @@ limit. Measured lag-one correlation:
 
 | | volume | screens |
 |---|---|---|
-| transverse | 0.986 | 0.984 |
-| longitudinal | 0.983 | **0.000** |
+| transverse | 0.985 | 0.985 |
+| longitudinal | 0.985 | **−0.003** |
 
 Independent screens can approximate media whose longitudinal correlation
 length is much shorter than the chosen screen spacing; generate a correlated
@@ -642,14 +646,14 @@ statistic. Measured relative standard error at 512 realizations:
 
 | statistic | weak | moderate |
 |---|---|---|
-| beam wander | 3.1% | 3.1% |
-| on-axis $\sigma_I^2$ | 6.2% | 8.7% |
+| beam wander | 3.0% | 3.1% |
+| on-axis $\sigma_I^2$ | 6.5% | 12.9% |
 
 Both converge as the inverse square root of the ensemble size, but with
 different prefactors: the scintillation index is a ratio of fourth to second
 intensity moments and inherits the heavy tail of a near-exponential intensity
 distribution. Since the error falls as $N^{-1/2}$, closing that factor of two
-to three costs four to nine times as many realizations. The scintillation index
+to four costs four to sixteen times as many realizations. The scintillation index
 is additionally biased low at small ensemble size, so a short run reports a
 value that is wrong rather than one that is visibly noisy.
 
@@ -658,19 +662,24 @@ value that is wrong rather than one that is visibly noisy.
 Scintillation statistics are meaningless when the speckle they describe is not
 resolved by the transverse grid. The relevant diagnostic is the measured
 coherence radius in units of `dx`; below roughly three cells the scintillation
-index is a discretization artefact. Measured at a fixed physical domain, with a
-perturbation strong enough to saturate:
+index cannot be trusted. Measured at a fixed physical domain with 4096
+realizations per row, for index strengths of 3e-6 (saturated) and 1.1e-6
+(moderate), with bootstrap standard errors:
 
-| `nx` | `dx` | coherence radius / `dx` | $\sigma_I^2$ |
-|---|---|---|---|
-| 128 | 0.200 mm | 1.41 | 7.76 |
-| 192 | 0.133 mm | 2.00 | 6.30 |
-| 256 | 0.100 mm | 2.83 | 5.29 |
+| strength | `nx` | `dx` | coherence radius / `dx` | $\sigma_I^2$ |
+|---|---|---|---|---|
+| 3e-6 | 128 | 0.200 mm | 1.41 | 3.40 ± 0.63 |
+| 3e-6 | 192 | 0.133 mm | 2.24 | 3.42 ± 0.37 |
+| 3e-6 | 256 | 0.100 mm | 3.00 | 2.67 ± 0.19 |
+| 1.1e-6 | 128 | 0.200 mm | 3.61 | 0.241 ± 0.013 |
+| 1.1e-6 | 192 | 0.133 mm | 5.66 | 0.243 ± 0.034 |
+| 1.1e-6 | 256 | 0.100 mm | 7.21 | 0.220 ± 0.011 |
 
-The index falls by 32% across that refinement and has not converged at any of
-the three resolutions. Verify the coherence radius against `dx` before
-reporting a scintillation index; `examples/turbulence_ensemble.py` prints the
-ratio for this reason.
+The moderate case shows no dependence on resolution within its errors. In the
+saturated case even 4096 realizations leave errors of 7 to 18%, so these data
+neither establish convergence nor measure the discretization error. Check both
+the coherence radius against `dx` and the standard error before reporting a
+scintillation index; `examples/turbulence_ensemble.py` prints both.
 
 ### Controlling memory
 
@@ -858,6 +867,12 @@ pws.enable_x64()
 For the Laguerre-Gaussian benchmark at 632.8 nm this takes the error from 2.2e-05
 to 3.5e-13.
 
+Float32 also limits the propagation coordinate. It separates steps of `dz` only
+up to about `1e6 * dz` from the origin. Beyond that a range-dependent medium
+would be sampled at repeated planes, so `solve` and `solve_adaptive` raise
+`ValueError`; under a traced `z_0` or `dz`, `solve` returns NaNs. Use float64, or
+measure range from a nearer origin. Media that ignore `z` are unaffected.
+
 ## API reference
 
 ### `SimulationConfig`
@@ -869,7 +884,7 @@ to 3.5e-13.
 | `dz`, `nz` | Propagation step size and number of steps |
 | `wavelength` | Vacuum wavelength |
 | `n0` | Background refractive index (default `1.0`) |
-| `n2` | Kerr coefficient (default `0.0`, the linear problem) |
+| `n2` | Real Kerr coefficient (default `0.0`, the linear problem) |
 
 Derived properties: `k0` (vacuum wavenumber), `k` (`2*pi*n0/wavelength`), and
 `lx`, `ly`, `lz` (domain extents).
@@ -928,7 +943,9 @@ next `z_0` reproduces the same step sequence up to floating-point effects,
 provided the callback describes the same physical medium. An operator override
 for `dz` also changes these coordinates.
 
-`psi_0` is a complex `(nx, ny)` array. `save_every` must be a positive integer
+`psi_0` is an `(nx, ny)` array; any other shape raises `ValueError`, and a batch
+of fields is propagated with `jax.vmap`. Real or narrower dtypes are promoted to
+the complex dtype of the active precision. `save_every` must be a positive integer
 divisor of `nz`. History includes the initial plane and excludes the final
 plane; evaluate an observable on `psi_final` separately when it is needed.
 Passing an `observable_fn` does not enable history when `return_history=False`.
@@ -1037,6 +1054,7 @@ paraxial_wave_solver/
 │   │   ├── exponential.py  # ETDRK4 coefficients and kernel
 │   │   ├── steppers.py     # Implicit CN and Padé kernels
 │   │   ├── linear_solvers.py # Residual-checked matrix-free GMRES
+│   │   ├── validation.py   # Input checks and failure marking
 │   │   ├── rational.py     # Padé coefficients and polynomial actions
 │   │   └── utils.py        # Analytical beams and random media
 │   └── tests/
@@ -1051,7 +1069,8 @@ paraxial_wave_solver/
 │       ├── test_media.py
 │       ├── test_numerics.py
 │       ├── test_operators.py
-│       └── test_solvers.py
+│       ├── test_solvers.py
+│       └── test_validation.py
 ├── examples/
 │   ├── _plotting.py        # Shared figure helpers
 │   └── ...                 # See the table above

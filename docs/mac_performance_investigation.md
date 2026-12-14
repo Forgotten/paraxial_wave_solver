@@ -115,6 +115,9 @@ warm runs, so small differences are not statistically established gains.
   error but only 5.20e-6 intensity error**. Its convergence indicator did not
   detect the loss caused by forming/subtracting large carrier quantities.
   Intensity or power alone is therefore an inadequate acceptance metric.
+  (Since resolved: the production kernel now uses the shifted operator below
+  and reaches 1.5e-6 field error on this test. The figures above and the traces
+  in this report predate that change.)
 
 A promising numerical reformulation is to apply Krylov to
 

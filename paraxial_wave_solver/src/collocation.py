@@ -4,6 +4,7 @@ import jax
 import jax.numpy as jnp
 
 from .linear_solvers import solve_linear_system
+from .validation import reject_unless
 
 
 def collocation_tableau(stepper):
@@ -78,6 +79,6 @@ def make_collocation_kernel(config, laplacian, delta_n_fn, apply_sigma):
       final = result.solution[-1]
     else:
       final = psi+h*jnp.einsum('i,ixy->xy', b, apply(result.solution))
-    return jnp.where(result.converged, final, jnp.nan+1j*jnp.nan)
+    return reject_unless(result.converged, final)
 
   return step

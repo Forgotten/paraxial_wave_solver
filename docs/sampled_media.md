@@ -10,7 +10,14 @@ for smooth data. `kind='cubic'` is a not-a-knot cubic spline, C2, with order-fou
 interpolation error for sufficiently smooth data and regular sample meshes.
 Cubic requires at least four knots. It can overshoot; it does not preserve
 positivity of absorption or monotonicity. Values outside the sampled interval
-return NaNs rather than silently extrapolating. Endpoints are included.
+return NaNs rather than silently extrapolating. Endpoints are included, with an
+allowance of four units of roundoff at the largest coordinate, since a solver
+stage at the end of the last step can land just past the final knot.
+
+Knots are stored in the active JAX precision. Construction raises `ValueError`
+when that precision changes any spacing by more than one eighth, as float32
+does for unit spacings near 1e8. Use float64 or measure range from a nearer
+origin.
 
 The constructor solves a dense system along the knot axis once; the stored
 piecewise coefficients make evaluation inexpensive. This setup is intended for

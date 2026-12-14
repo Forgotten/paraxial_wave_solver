@@ -89,7 +89,7 @@ def _directional_finite_difference(f, x, v, eps):
 
 
 # --------------------------------------------------------------------------
-# The contract: what differentiates
+# The contract: what differentiates.
 # --------------------------------------------------------------------------
 
 def test_gradient_matches_finite_differences(x64):
@@ -331,7 +331,7 @@ def test_vmap_of_grad_over_an_ensemble(x64):
 
 
 # --------------------------------------------------------------------------
-# Checkpointing
+# Checkpointing.
 # --------------------------------------------------------------------------
 
 def test_checkpoint_gradients_match(x64):
@@ -428,7 +428,7 @@ def test_checkpoint_group_size_is_near_sqrt_nz():
 
 
 # --------------------------------------------------------------------------
-# Physical parameters via build_operators
+# Physical parameters via build_operators.
 # --------------------------------------------------------------------------
 
 @pytest.mark.parametrize("name,value", [('n0', 1.0), ('k0', 2 * math.pi),
@@ -521,7 +521,7 @@ def test_build_operators_matches_rebuilding_the_whole_solver(x64):
 
 
 # --------------------------------------------------------------------------
-# Buffer donation
+# Buffer donation.
 # --------------------------------------------------------------------------
 
 def test_donation_is_accepted_and_gives_the_same_answer():

@@ -30,6 +30,8 @@ def make_sampled_medium(z, values, kind='cubic') -> SampledMedium:
   Construction and evaluation differentiate with respect to values, not the
   knot schedule. Cubic needs at least four knots and is C2; linear is C0.
   No positivity or monotonicity constraint is imposed on cubic interpolation.
+  Knots are stored in the active JAX precision, and spacings it cannot
+  represent to within one eighth are rejected.
   """
   if kind not in ('linear', 'cubic'):
     raise ValueError("kind must be 'linear' or 'cubic'.")
@@ -41,7 +43,18 @@ def make_sampled_medium(z, values, kind='cubic') -> SampledMedium:
     raise ValueError(
       f'z requires at least {minimum} increasing finite real knots.'
     )
-  knots = jnp.asarray(coordinates, dtype=jnp.result_type(coordinates, 1.))
+  dtype = jnp.result_type(coordinates, 1.)
+  with np.errstate(over='ignore', invalid='ignore'):
+    stored = coordinates.astype(dtype)
+    requested = np.diff(coordinates.astype(float))
+    distortion = np.abs(np.diff(stored.astype(float))-requested)
+  # Comparing widths also rejects knots that merge or overflow when stored.
+  if not np.all(distortion <= requested/8):
+    raise ValueError(
+      f'z spacings are not resolved by {dtype.name}. Call enable_x64(), or '
+      'measure z from a nearer origin.'
+    )
+  knots = jnp.asarray(stored)
   values = jnp.asarray(values)
   if values.ndim < 1 or values.shape[0] != len(coordinates):
     raise ValueError('The leading values dimension must equal the knot count.')
@@ -74,7 +87,9 @@ def make_sampled_medium(z, values, kind='cubic') -> SampledMedium:
 def sample_medium(z, medium: SampledMedium):
   """Evaluates at one scalar coordinate; use vmap for multiple coordinates.
 
-  Domain endpoints are included. Out-of-domain samples return NaNs instead of
+  Domain endpoints are included, with an allowance of four units of roundoff
+  at the domain's largest coordinate: a solver stage z_0 + i * dz + dz can land
+  just outside the last knot. Samples further out return NaNs instead of
   silently extrapolating. Use as the solver's delta_n_fn directly.
   """
   i = jnp.clip(jnp.searchsorted(medium.z, z, side='right')-1,
@@ -82,7 +97,12 @@ def sample_medium(z, medium: SampledMedium):
   t = z-medium.z[i]
   a, b, c, d = medium.coefficients[i]
   value = a+t*(b+t*(c+t*d))
-  return jnp.where((z >= medium.z[0]) & (z <= medium.z[-1]), value, jnp.nan)
+  first, last = medium.z[0], medium.z[-1]
+  # The coarser of the two precisions sets the roundoff of the comparison.
+  eps = max(jnp.finfo(jnp.result_type(v, jnp.float32)).eps
+            for v in (z, medium.z))
+  slack = 4*eps*jnp.maximum(jnp.abs(first), jnp.abs(last))
+  return jnp.where((z >= first-slack) & (z <= last+slack), value, jnp.nan)
 
 
 def solve_segments(

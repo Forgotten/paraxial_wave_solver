@@ -30,7 +30,8 @@ def initialize_laguerre(
     coeffs: Vector of superposition coefficients.
     sim_config: Simulation configuration.
     w0: Beam waist radius in meters.
-    power: Total laser power in Watts.
+    power: Total power of the combined beam in Watts. The coefficients set
+           only the relative amplitudes and phases of the modes.
     modes: Optional list of (p, l) mode tuples. Defaults to
            [(0, 1), (1, 4), (0, -6), (1, 9)].
 
@@ -45,16 +46,25 @@ def initialize_laguerre(
       f"Length of coeffs ({len(coeffs)}) does not match "
       f"length of modes ({len(modes)})."
     )
+  if all(c == 0.0 for c in coeffs):
+    raise ValueError("At least one coefficient must be nonzero.")
 
-  def lg_beam(z):
-    """Returns the composite envelope at distance z."""
+  def superpose(z):
     terms = [
       c * pws.laguerre_gaussian_beam(
-        sim_config, w0=w0, p=p, l=l, z=z, power=power, envelope_only=True
+        sim_config, w0=w0, p=p, l=l, z=z, envelope_only=True
       )
       for c, (p, l) in zip(coeffs, modes, strict=True) if c != 0.0
     ]
     return sum(terms)
+
+  # One scale for every z, fixed by the launched field. Normalizing each mode
+  # separately would instead give power * sum(|c|^2).
+  scale = jnp.sqrt(power / pws.total_power(superpose(0.0), sim_config))
+
+  def lg_beam(z):
+    """Returns the composite envelope at distance z."""
+    return scale * superpose(z)
 
   return lg_beam
 

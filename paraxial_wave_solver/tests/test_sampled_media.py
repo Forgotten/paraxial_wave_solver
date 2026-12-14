@@ -123,3 +123,64 @@ def test_propagation_converges_with_sample_refinement(x64):
     errors.append(float(jnp.abs(result.field[0, 0]-exact)))
   assert errors[-1] < errors[0]/100, errors
   assert np.all(np.diff(errors) < 0), errors
+
+
+@pytest.mark.parametrize('stepper', ['rk4', 'etdrk4', 'radau5'])
+@pytest.mark.parametrize('nz', [7, 13, 15])
+@pytest.mark.parametrize('z_0', [0., 10.])
+def test_endpoint_stage_roundoff_is_not_out_of_domain(stepper, nz, z_0):
+  """Stages at the last knot survive float32 coordinate roundoff.
+
+  These steppers evaluate the medium at the end of each step. Seven steps
+  over [0, 1] put the last such stage at 1.000000119, one unit of roundoff
+  past the final knot.
+  """
+  sim = pws.SimulationConfig(4, 4, 1., 1., 1/nz, nz, 1.)
+  solver = pws.ParaxialWaveSolver(
+    sim, pws.SolverConfig(method='spectral', stepper=stepper),
+    pws.PMLConfig(0, 0), pws.sample_medium,
+  )
+  medium = pws.make_sampled_medium(z_0+np.linspace(0., 1., 5),
+                                   jnp.full(5, .01))
+  out, _ = solver.solve(jnp.ones((4, 4), dtype=jnp.complex64), z_0=z_0,
+                        medium=medium, return_history=False)
+  assert out == pytest.approx(np.exp(1j*sim.k0*.01), rel=0, abs=2e-5)
+
+
+@pytest.mark.parametrize('kind', ['linear', 'cubic'])
+def test_endpoint_allowance_is_limited_to_roundoff(kind):
+  """Anything beyond a few units of roundoff is still rejected."""
+  medium = pws.make_sampled_medium(np.linspace(1., 2., 5), jnp.arange(5.),
+                                   kind)
+  one_ulp = np.spacing(np.float32(2.))
+  inside = jnp.array([1.-one_ulp, 1., 2., 2.+one_ulp], jnp.float32)
+  outside = jnp.array([1.-1e-5, 2.+1e-5], jnp.float32)
+
+  def sample(z):
+    return pws.sample_medium(z, medium)
+
+  assert jax.vmap(sample)(inside) == pytest.approx([0, 0, 4, 4], abs=1e-5)
+  assert np.all(np.isnan(jax.vmap(sample)(outside)))
+  # The slope is preserved inside the allowance.
+  assert jax.grad(sample)(inside[-1]) == pytest.approx(4., abs=1e-4)
+
+
+@pytest.mark.parametrize('kind', ['linear', 'cubic'])
+@pytest.mark.parametrize('spacing', [1., 10.])
+def test_knots_must_stay_distinct_in_the_active_precision(kind, spacing):
+  # Float32 values near 1e8 are 8 apart: unit spacings merge, and spacings of
+  # ten survive as 8 or 16.
+  with pytest.raises(ValueError, match='enable_x64'):
+    pws.make_sampled_medium(1e8+spacing*np.arange(4.), np.arange(4.), kind)
+
+
+@pytest.mark.parametrize('kind', ['linear', 'cubic'])
+def test_representable_distant_knots_are_accepted(kind):
+  knots = 1e8+64*np.arange(5.)
+  medium = pws.make_sampled_medium(knots, np.arange(5.), kind)
+  assert float(pws.sample_medium(1e8+96, medium)) == pytest.approx(1.5)
+
+
+def test_float64_accepts_unit_spacings_at_a_distance(x64):
+  medium = pws.make_sampled_medium(1e8+np.arange(4.), np.arange(4.))
+  assert float(pws.sample_medium(1e8+1.5, medium)) == pytest.approx(1.5)

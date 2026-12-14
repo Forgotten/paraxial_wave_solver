@@ -14,6 +14,13 @@ import jax.numpy as jnp
 import numpy as np
 
 from .config import Field
+from .validation import (
+  check_field_shape,
+  depends_on_coordinate,
+  step_is_resolved,
+  unresolved_message,
+  working_field,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,6 +91,7 @@ def adaptive_solve(
   fields. For discontinuous media use solve_segments to resolve endpoint-side
   semantics.
   The initial trial size is SimulationConfig.dz, clipped to configured bounds.
+  A step shortened to land on an output plane does not shorten the next one.
   params accepts k0/n0 overrides; dz is owned by the controller. Neither this
   host loop nor its accept/reject decisions support jit, vmap, or gradients.
   """
@@ -127,13 +135,22 @@ def adaptive_solve(
     )
   targets = np.union1d(planes, stops)
   save_set = set(planes.tolist())
-  field = jnp.asarray(psi_0)
-  if field.shape != (solver.sim_config.nx, solver.sim_config.ny):
-    raise ValueError('psi_0 must match the transverse grid.')
+  check_field_shape(psi_0, solver.sim_config)
+  field = working_field(psi_0)
   if not bool(jnp.all(jnp.isfinite(field))):
     raise ValueError('psi_0 must be finite.')
-  field = field.astype(jnp.result_type(field, 1j))
-  h = min(cfg.max_step, max(cfg.min_step, solver.sim_config.dz))
+  # The compiled trial sees z in JAX's default precision, which can be coarser
+  # than the Python floats this loop advances.
+  z_dtype = jnp.result_type(float)
+  interval = end-z
+
+  def require_resolved(position, step, spacings):
+    if (not step_is_resolved(position, step, z_dtype, spacings)
+        and depends_on_coordinate(solver.delta_n_fn, medium)):
+      raise ValueError(unresolved_message(position, step, z_dtype))
+
+  require_resolved(max(abs(z), abs(end)), interval, 8)
+  proposal = min(cfg.max_step, max(cfg.min_step, solver.sim_config.dz))
   steps, saved = [], []
   rejected = 0
   for target in targets:
@@ -141,11 +158,12 @@ def adaptive_solve(
       if len(steps) + rejected >= cfg.max_steps:
         raise RuntimeError('Adaptive maximum attempted step count exceeded.')
       remaining = float(target-z)
-      h = min(h, remaining, cfg.max_step)
+      h = min(proposal, remaining)
       if z+h == z:
         raise RuntimeError(
           'Adaptive step cannot advance the propagation coordinate.'
         )
+      require_resolved(z, min(proposal, interval), 1)
       coarse, fine = _trial(solver, field, z, h, medium, params)
       scale = cfg.atol + cfg.rtol*jnp.maximum(jnp.abs(field), jnp.abs(fine))
       error = float(jnp.sqrt(jnp.mean(
@@ -164,7 +182,10 @@ def adaptive_solve(
                 if math.isfinite(error) else .2)
       if not accepted:
         factor = min(1., factor)
-      h = min(cfg.max_step, max(cfg.min_step, h*factor))
+      following = min(cfg.max_step, max(cfg.min_step, h*factor))
+      # A step cut short by an output plane says nothing against the proposal.
+      proposal = (max(proposal, following) if accepted and h < proposal
+                  else following)
     if target in save_set:
       saved.append(field)
   return AdaptiveResult(field, planes, jnp.stack(saved), np.asarray(steps),

@@ -36,6 +36,7 @@ methods sampling that endpoint. Use [solve_segments](sampled_media.md) for
 separate one-sided media; use `stop_z` for mandatory continuous-medium knot stops.
 
 Output planes are reached exactly by shortening steps, without interpolation.
+A step shortened this way does not reduce the size of the steps after it.
 Only requested planes and the final field are saved; the final plane is always
 appended. `z_end` defaults to `z_0 + sim.lz`. `params` can override `k0` and `n0`;
 the controller owns `dz`. An output-plane step can be shorter than `min_step`.
@@ -49,6 +50,11 @@ macrostep sizes and accepted/rejected counts are returned for diagnostics.
 Float64 is recommended for tight tolerances. Tests compare tolerance refinement
 against an independent SciPy DOP853 reference, in addition to the existing
 fixed-step convergence tests.
+
+The host loop advances in double precision, but the medium callback receives
+coordinates in JAX's active precision. If that precision cannot separate the
+coordinates of a step, and the medium depends on range, the solve raises
+`ValueError` instead of sampling the same plane repeatedly.
 
 For implicit methods, tighten `linear_rtol` below the requested propagation
 accuracy; local step-doubling does not replace linear-solve accuracy checks.

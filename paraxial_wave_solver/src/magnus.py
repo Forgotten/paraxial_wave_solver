@@ -12,6 +12,7 @@ import jax
 import jax.numpy as jnp
 
 from .config import Field
+from .validation import reject_unless
 
 
 class TaylorPlan(NamedTuple):
@@ -46,7 +47,9 @@ def exponential_plan(norm_bound, max_substeps=256, *, rtol=1e-12,
   Each scaled action receives an absolute operator-tail budget of
   rtol/max_substeps. This controls truncation locally, not the global relative
   error of a nonnormal exponential. The fixed backend retains 24 terms and
-  norm <= 1. Integer choices are held constant under differentiation.
+  norm <= 1. Integer choices are held constant under differentiation. A zero
+  bound still receives one action: exp(0) is the identity, but its derivative
+  with respect to the generator is not zero.
   """
   if not isinstance(max_substeps, int) or max_substeps < 1:
     raise ValueError('max_substeps must be a positive integer.')
@@ -73,7 +76,6 @@ def exponential_plan(norm_bound, max_substeps=256, *, rtol=1e-12,
     count = counts[selected]
   valid = valid & (count <= max_substeps)
   count = jnp.where(valid, count, 1.).astype(jnp.int32)
-  count = jnp.where(norm_bound == 0, 0, count)
   return TaylorPlan(degree, count, degree*count, valid)
 
 
@@ -112,7 +114,7 @@ def exponential_action(
                         lambda u: u, value)
 
   result = jax.lax.fori_loop(0, max_substeps, substep, field)
-  return jnp.where(plan.valid, result, jnp.nan+1j*jnp.nan)
+  return reject_unless(plan.valid, result)
 
 
 def make_magnus_kernel(

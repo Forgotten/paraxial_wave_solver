@@ -1,5 +1,6 @@
 import jax
 import jax.numpy as jnp
+import numpy as np
 import pytest
 
 from paraxial_wave_solver.src.config import (
@@ -86,7 +87,7 @@ def test_random_medium_spectral_scales_with_cn2():
 
 
 # --------------------------------------------------------------------------
-# Streaming phase screens
+# Streaming phase screens.
 # --------------------------------------------------------------------------
 
 def test_phase_screen_shape_and_strength(x64):
@@ -216,3 +217,111 @@ def test_streaming_screens_propagate_and_differentiate(x64):
   gradient = jax.grad(objective)(1e-3)
   assert jnp.isfinite(value)
   assert jnp.isfinite(gradient)
+
+
+def _mean_power_spectrum(sample, shape, n_samples=4000):
+  """Returns the ensemble-averaged power of every Fourier mode."""
+  keys = jax.random.split(jax.random.PRNGKey(21), n_samples)
+
+  def power(key):
+    return jnp.abs(jnp.fft.fftn(sample(key)))**2
+
+  mean = jnp.mean(jax.lax.map(power, keys, batch_size=200), axis=0)
+  assert mean.shape == shape
+  return np.asarray(mean)
+
+
+@pytest.mark.parametrize('kind', ['screen', 'volume'])
+@pytest.mark.parametrize('n', [8, 7], ids=['even', 'odd'])
+def test_gaussian_media_have_an_isotropic_spectrum(kind, n, x64):
+  """Every mode carries the power of the target spectrum, on every axis.
+
+  Independent complex draws on a reduced half-spectrum lose half the power
+  on its boundary planes, which no rescaling of the total variance repairs.
+  Unequal spacings check the physical wavenumber of each axis as well.
+  """
+  length = 1.0
+  sim_config = SimulationConfig(
+    nx=n, ny=n + 1, dx=1.0, dy=0.8, dz=0.9, nz=n, wavelength=1.0
+  )
+  spacings = (1.0, 0.8, 0.9)
+  if kind == 'screen':
+    shape = (n, n + 1)
+
+    def sample(key):
+      return phase_screen(key, sim_config, length, 1.0)
+  else:
+    shape = (n, n + 1, n)
+
+    def sample(key):
+      return random_medium(sim_config, length, 1.0, key)
+
+  grids = np.meshgrid(
+    *[2 * np.pi * np.fft.fftfreq(m, d)
+      for m, d in zip(shape, spacings, strict=False)],
+    indexing='ij',
+  )
+  k_squared = sum(grid**2 for grid in grids)
+  target = np.exp(-k_squared * length**2 / 4)
+  ratio = _mean_power_spectrum(sample, shape) / target
+  # The zero mode is excluded: rescaling by the sample standard deviation,
+  # which subtracts the mean, acts on it differently.
+  ratio = np.delete(ratio.ravel(), 0)
+
+  assert ratio / ratio.mean() == pytest.approx(1.0, abs=0.15)
+
+
+# ---------------------------------------------------------------------------
+# Spectra that leave no varying mode.
+# ---------------------------------------------------------------------------
+
+
+def _draw(kind, sim_config, correlation_length, strength):
+  key = jax.random.PRNGKey(0)
+  if kind == 'volume':
+    return random_medium(sim_config, correlation_length, strength, key)
+  return phase_screen(key, sim_config, correlation_length, strength)
+
+
+def _small_config(n):
+  return SimulationConfig(nx=n, ny=n, dx=1., dy=1., dz=1., nz=n,
+                          wavelength=1.)
+
+
+@pytest.mark.parametrize('kind', ['volume', 'screen'])
+@pytest.mark.parametrize('n, length', [(1, 1.), (4, 1.), (4, 1e3)])
+def test_zero_strength_is_a_zero_perturbation(kind, n, length):
+  traced = jax.jit(lambda s: _draw(kind, _small_config(n), length, s))
+  for out in (_draw(kind, _small_config(n), length, 0.), traced(0.)):
+    assert jnp.all(out == 0)
+
+
+@pytest.mark.parametrize('kind', ['volume', 'screen'])
+@pytest.mark.parametrize('n, length', [(1, 1.), (4, 1e3), (4, np.inf)])
+def test_unrealizable_fluctuations_are_rejected(kind, n, length):
+  with pytest.raises(ValueError, match='varying mode'):
+    _draw(kind, _small_config(n), length, 1e-6)
+  traced = jax.jit(lambda s: _draw(kind, _small_config(n), length, s))
+  assert jnp.all(jnp.isnan(traced(1e-6)))
+
+
+@pytest.mark.parametrize('kind', ['volume', 'screen'])
+def test_strength_is_realized_up_to_the_domain_length(kind):
+  config = _small_config(4)
+  for length in (.5, 2., 4.):
+    out = _draw(kind, config, length, 1e-6)
+    traced = jax.jit(lambda s, k=length: _draw(kind, config, k, s))(1e-6)
+    assert float(jnp.std(out)) == pytest.approx(1e-6, rel=1e-3)
+    assert traced == pytest.approx(out, rel=1e-5)
+
+
+@pytest.mark.parametrize('kind', ['volume', 'screen'])
+def test_gradient_with_respect_to_strength_is_the_unit_fluctuation(kind):
+  config = _small_config(8)
+
+  def objective(strength):
+    return jnp.sum(_draw(kind, config, 2., strength)**2)
+
+  expected = 2*objective(1.)
+  assert float(jax.grad(objective)(1.)) == pytest.approx(float(expected),
+                                                         rel=1e-5)

@@ -80,3 +80,40 @@ def test_acceleration_examples(name, x64, monkeypatch):
   assert rows
   assert all(row['finite'] and row['relative_error'] < .1 for row in rows)
   assert all(row['median_seconds'] > 0 for row in rows)
+
+
+@pytest.mark.parametrize('n0', [1., 1.33])
+@pytest.mark.parametrize('ny,dy', [(512, .1), (256, .2)])
+def test_aperture_reference_matches_propagation(n0, ny, dy, x64, monkeypatch):
+  """The Fresnel reference holds for any background index and grid shape."""
+  import paraxial_wave_solver as pws
+
+  monkeypatch.syspath_prepend(str(EXAMPLES))
+  reference = _load('aperture_diffraction').get_square_aperture_analytical
+  sim = SimulationConfig(512, ny, .1, dy, 10., 1, 1., n0=n0)
+  solver = pws.ParaxialWaveSolver(
+    sim, pws.SolverConfig(method='spectral', stepper='split_step'),
+    pws.PMLConfig(0, 0),
+  )
+  psi, _ = solver.solve(reference(sim, 10., 0., smooth_sigma=.5),
+                        return_history=False)
+  exact = reference(sim, 10., sim.lz, smooth_sigma=.5)
+  # The residual is the periodic wrap-around of the diffracted tails.
+  assert np.linalg.norm(psi-exact)/np.linalg.norm(exact) < 3e-3
+
+
+@pytest.mark.parametrize('coeffs', [[1., 0., 1., 1.], [.3, -2., 0., .5j]])
+def test_superposition_carries_the_requested_power(coeffs, x64):
+  """The combined beam, not each mode, carries the requested power."""
+  from paraxial_wave_solver import overlap, total_power
+
+  example = _load('turbulence_propagation')
+  sim = SimulationConfig(256, 256, 2e-4, 2e-4, .025, 100, 632.8e-9, n0=1.33)
+  beam = example.initialize_laguerre(coeffs, sim, 3e-3, 2e-3)
+  for z in (0., sim.lz):
+    assert total_power(beam(z), sim) == pytest.approx(2e-3, rel=1e-5)
+  # Rescaling the power leaves the relative mode content alone.
+  doubled = example.initialize_laguerre(coeffs, sim, 3e-3, 4e-3)
+  assert overlap(beam(0.), doubled(0.)) == pytest.approx(1., abs=1e-12)
+  with pytest.raises(ValueError, match='nonzero'):
+    example.initialize_laguerre([0.]*4, sim, 3e-3, 2e-3)
