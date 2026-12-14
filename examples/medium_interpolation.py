@@ -1,4 +1,4 @@
-"""Separate sample-grid error from propagation error, then cross a layer jump."""
+"""Separate sample-grid error from propagation error, then cross a jump."""
 
 import jax.numpy as jnp
 import numpy as np

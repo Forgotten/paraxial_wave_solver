@@ -10,7 +10,7 @@ from paraxial_wave_solver.src.operators import (
 
 
 def test_laplacian_spectral_gaussian(x64):
-  """Test spectral Laplacian against the analytical derivative of a Gaussian."""
+  """Test the spectral Laplacian against the analytical Gaussian derivative."""
   nx, ny = 128, 128
   dx, dy = 0.1, 0.1
   x = jnp.arange(nx) * dx
@@ -123,7 +123,7 @@ def test_9point_stencil_is_more_isotropic_than_the_5_point(x64):
   n, h = 60, 0.2
   length = n * h
   x = jnp.arange(n) * h
-  modes = [(5, 0), (4, 3), (3, 4), (0, 5)]      # |m| = 5 for every pair
+  modes = [(5, 0), (4, 3), (3, 4), (0, 5)]      # |m| = 5 for every pair.
 
   def symbol_spread(operator):
     errors = []

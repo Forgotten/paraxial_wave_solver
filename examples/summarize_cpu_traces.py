@@ -32,7 +32,9 @@ def summarize(directory):
         summed_op_us=total,
         fft_us=fft,
         fft_fraction_of_summed_ops=fft / total if total else None,
-        fft_calls=sum(v for name, v in counts.items() if name.startswith("fft")),
+        fft_calls=sum(
+          v for name, v in counts.items() if name.startswith("fft")
+        ),
         top_ops=[
           dict(name=name, microseconds=value, count=counts[name])
           for name, value in totals.most_common(12)

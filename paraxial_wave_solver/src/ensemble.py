@@ -63,7 +63,8 @@ def ensemble_solve(
 
   Args:
     solver: A constructed solver. Its `delta_n_fn` must accept a PRNG key as
-            its second argument; see `paraxial_wave_solver.src.utils.phase_screen`.
+            its second argument; see
+            `paraxial_wave_solver.src.utils.phase_screen`.
     psi_0: Initial complex field of shape (nx, ny), shared by all realizations.
     keys: PRNG keys of shape (n_realizations, ...), as returned by
           `jax.random.split`. Both raw uint32 and typed keys are accepted.

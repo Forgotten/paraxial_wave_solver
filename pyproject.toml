@@ -35,7 +35,7 @@ markers = [
 pythonpath = ["."]
 
 [tool.ruff]
-line-length = 88
+line-length = 79
 indent-width = 2
 
 [tool.ruff.lint]

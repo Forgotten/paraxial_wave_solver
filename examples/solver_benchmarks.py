@@ -1,4 +1,6 @@
-"""Accuracy/cost studies with independent references and synchronized JAX timing.
+"""Accuracy and cost studies with independent references.
+
+JAX timings are synchronized before they are read.
 
 Run with --output /tmp/solver_benchmarks.json. Results are hardware-specific;
 compilation, warm execution, and compiler-reported buffers are kept separate.
@@ -140,12 +142,14 @@ def run_case(case='smooth', counts=(8, 16, 32), steppers=None, repeats=3, n=6,
         finite=finite, compile_seconds=compilation,
         median_seconds=float(np.median(durations)),
         temp_bytes=None if memory is None else memory.temp_size_in_bytes,
-        argument_bytes=None if memory is None else memory.argument_size_in_bytes,
+        argument_bytes=(None if memory is None
+                        else memory.argument_size_in_bytes),
         output_bytes=None if memory is None else memory.output_size_in_bytes,
         fft_calls=fft_calls,
         linear_rtol=linear_rtol, linear_warm_start=linear_warm_start,
         stage_preconditioner=stage_preconditioner,
-        exponential_backend=exponential_backend if stepper == 'magnus4' else None,
+        exponential_backend=(exponential_backend if stepper == 'magnus4'
+                             else None),
       ))
   return rows
 
@@ -155,12 +159,17 @@ def matched_accuracy(rows, tolerance):
   if not np.isfinite(tolerance) or tolerance <= 0:
     raise ValueError('tolerance must be positive and finite.')
   selected = []
-  for case, stepper, n in sorted({(r['case'], r['stepper'], r['n']) for r in rows}):
-    candidates = [r for r in rows if r['case'] == case and r['stepper'] == stepper
-                  and r['n'] == n and r['finite'] and r['relative_error'] <= tolerance]
-    selected.append(dict(case=case, stepper=stepper, n=n, reached=bool(candidates),
-                         best=min(candidates, key=lambda r: r['median_seconds'])
-                         if candidates else None))
+  keys = sorted({(r['case'], r['stepper'], r['n']) for r in rows})
+  for case, stepper, n in keys:
+    candidates = [
+      r for r in rows
+      if (r['case'], r['stepper'], r['n']) == (case, stepper, n)
+      and r['finite'] and r['relative_error'] <= tolerance
+    ]
+    best = (min(candidates, key=lambda r: r['median_seconds'])
+            if candidates else None)
+    selected.append(dict(case=case, stepper=stepper, n=n,
+                         reached=bool(candidates), best=best))
   return selected
 
 

@@ -38,14 +38,16 @@ def test_hermite_recurrence_matches_scipy(n, x64):
   """
   x = jnp.linspace(-3.0, 3.0, 101)
   expected = jnp.polyval(jnp.asarray(hermite(n).coef), x)
-  assert jnp.allclose(_hermite_h(n, x), expected, rtol=1e-8, atol=1e-8)
+  assert _hermite_h(n, x) == pytest.approx(expected, rel=1e-8, abs=1e-8)
 
 
 @pytest.mark.parametrize("p,alpha", [(0, 0), (1, 0), (3, 2), (5, 1), (8, 4)])
 def test_laguerre_recurrence_matches_scipy(p, alpha, x64):
   x = jnp.linspace(0.0, 8.0, 101)
   expected = jnp.polyval(jnp.asarray(genlaguerre(p, alpha).coef), x)
-  assert jnp.allclose(_laguerre_l(p, alpha, x), expected, rtol=1e-8, atol=1e-8)
+  assert _laguerre_l(p, alpha, x) == pytest.approx(
+    expected, rel=1e-8, abs=1e-8,
+  )
 
 
 def test_hermite_high_order_is_stable_in_float32():
@@ -84,7 +86,7 @@ def test_lg_and_hg_carry_unit_power(w0, x64):
   )
   for psi in (laguerre_gaussian_beam(sim_config, w0=w0, p=0, l=0),
               hermite_gaussian_beam(sim_config, w0=w0, n=0, m=0)):
-    assert jnp.isclose(_power(psi, sim_config), 1.0, rtol=1e-4)
+    assert _power(psi, sim_config) == pytest.approx(1.0, rel=1e-4, abs=1e-8)
 
 
 @pytest.mark.parametrize("mode", [(1, 0), (0, 2), (2, 3)])
@@ -94,7 +96,7 @@ def test_hg_higher_modes_carry_unit_power(mode, x64):
     nx=512, ny=512, dx=0.05, dy=0.05, dz=0.1, nz=10, wavelength=1.0
   )
   psi = hermite_gaussian_beam(sim_config, w0=2.0, n=n, m=m)
-  assert jnp.isclose(_power(psi, sim_config), 1.0, rtol=1e-3)
+  assert _power(psi, sim_config) == pytest.approx(1.0, rel=1e-3, abs=1e-8)
 
 
 @pytest.mark.parametrize("mode", [(0, 1), (1, 0), (1, 2), (2, -3)])
@@ -104,7 +106,7 @@ def test_lg_higher_modes_carry_unit_power(mode, x64):
     nx=512, ny=512, dx=0.05, dy=0.05, dz=0.1, nz=10, wavelength=1.0
   )
   psi = laguerre_gaussian_beam(sim_config, w0=2.0, p=p, l=l)
-  assert jnp.isclose(_power(psi, sim_config), 1.0, rtol=1e-3)
+  assert _power(psi, sim_config) == pytest.approx(1.0, rel=1e-3, abs=1e-8)
 
 
 def test_gaussian_beam_is_peak_normalized():
@@ -113,7 +115,7 @@ def test_gaussian_beam_is_peak_normalized():
     nx=128, ny=128, dx=0.1, dy=0.1, dz=0.1, nz=10, wavelength=1.0
   )
   psi = gaussian_beam(sim_config, w0=2.0)
-  assert jnp.isclose(jnp.abs(psi).max(), 1.0, rtol=1e-5)
+  assert jnp.abs(psi).max() == pytest.approx(1.0, rel=1e-5, abs=1e-8)
 
 
 def test_gaussian_beam_power_scaling():
@@ -122,7 +124,7 @@ def test_gaussian_beam_power_scaling():
     nx=128, ny=128, dx=0.1, dy=0.1, dz=0.1, nz=10, wavelength=1.0
   )
   psi = gaussian_beam(sim_config, w0=1.0, power=2.5)
-  assert jnp.isclose(_power(psi, sim_config), 2.5, rtol=1e-5)
+  assert _power(psi, sim_config) == pytest.approx(2.5, rel=1e-5, abs=1e-8)
 
 
 def test_laguerre_gaussian_power_normalization():
@@ -133,7 +135,9 @@ def test_laguerre_gaussian_power_normalization():
   psi = laguerre_gaussian_beam(
     sim_config, w0=0.5, p=1, l=2, z=1.0, power=0.05
   )
-  assert jnp.isclose(_power(psi, sim_config), 0.05, rtol=1e-5)
+  assert _power(psi, sim_config) == pytest.approx(
+    0.05, rel=1e-5, abs=1e-8,
+  )
 
 
 # --------------------------------------------------------------------------
@@ -141,14 +145,14 @@ def test_laguerre_gaussian_power_normalization():
 # --------------------------------------------------------------------------
 
 def test_lg_p0_l0_matches_gaussian(x64):
-  """LG_00 and the fundamental Gaussian agree once both are power-normalized."""
+  """LG_00 and the fundamental Gaussian agree once power-normalized."""
   sim_config = SimulationConfig(
     nx=128, ny=128, dx=0.1, dy=0.1, dz=0.1, nz=10, wavelength=1.0
   )
   kwargs = dict(w0=1.5, z=3.0, power=1.0, envelope_only=True)
   psi_lg = laguerre_gaussian_beam(sim_config, p=0, l=0, **kwargs)
   psi_gauss = gaussian_beam(sim_config, **kwargs)
-  assert jnp.allclose(psi_lg, psi_gauss, atol=1e-8)
+  assert psi_lg == pytest.approx(psi_gauss, rel=1e-5, abs=1e-8)
 
 
 def test_hermite_gaussian_n0_m0_matches_gaussian(x64):
@@ -158,7 +162,7 @@ def test_hermite_gaussian_n0_m0_matches_gaussian(x64):
   kwargs = dict(w0=1.5, z=2.5, power=1.0, envelope_only=True)
   psi_hg = hermite_gaussian_beam(sim_config, n=0, m=0, **kwargs)
   psi_gauss = gaussian_beam(sim_config, **kwargs)
-  assert jnp.allclose(psi_hg, psi_gauss, atol=1e-8)
+  assert psi_hg == pytest.approx(psi_gauss, rel=1e-5, abs=1e-8)
 
 
 def test_lg00_and_hg00_agree_without_power_normalization(x64):
@@ -168,7 +172,7 @@ def test_lg00_and_hg00_agree_without_power_normalization(x64):
   )
   psi_lg = laguerre_gaussian_beam(sim_config, w0=2.0, p=0, l=0, z=1.0)
   psi_hg = hermite_gaussian_beam(sim_config, w0=2.0, n=0, m=0, z=1.0)
-  assert jnp.allclose(psi_lg, psi_hg, atol=1e-10)
+  assert psi_lg == pytest.approx(psi_hg, rel=1e-5, abs=1e-10)
 
 
 def test_envelope_only_removes_carrier():
@@ -182,7 +186,7 @@ def test_envelope_only_removes_carrier():
     sim_config, w0=1.0, p=0, l=1, z=z, envelope_only=True
   )
   reconstructed = psi_env * jnp.exp(1j * sim_config.k * z)
-  assert jnp.max(jnp.abs(psi_full - reconstructed)) < 1e-6
+  assert psi_full == pytest.approx(reconstructed, rel=0, abs=1e-6)
 
 
 def test_beams_are_continuous_through_z_zero(x64):
@@ -199,7 +203,7 @@ def test_beams_are_continuous_through_z_zero(x64):
     at_zero = beam(sim_config, z=0.0, envelope_only=True, **kwargs)
     just_after = beam(sim_config, z=eps, envelope_only=True, **kwargs)
     assert jnp.all(jnp.isfinite(jnp.abs(at_zero)))
-    assert jnp.allclose(at_zero, just_after, atol=1e-6)
+    assert at_zero == pytest.approx(just_after, rel=1e-5, abs=1e-6)
 
 
 def test_beams_are_jittable_and_vmappable_over_z():
@@ -216,8 +220,8 @@ def test_beams_are_jittable_and_vmappable_over_z():
   zs = jnp.linspace(0.0, 2.0, 5)
   stacked = jax.vmap(make)(zs)
   assert stacked.shape == (5, 32, 32)
-  assert jnp.allclose(jax.jit(make)(1.0), make(1.0), atol=1e-6)
-  assert jnp.allclose(stacked[0], make(0.0), atol=1e-6)
+  assert jax.jit(make)(1.0) == pytest.approx(make(1.0), rel=1e-5, abs=1e-6)
+  assert stacked[0] == pytest.approx(make(0.0), rel=1e-5, abs=1e-6)
 
 
 # --------------------------------------------------------------------------
@@ -310,9 +314,11 @@ def test_gaussian_beam_tilt_applies_a_linear_phase(kx0, ky0, x64):
   straight = gaussian_beam(sim_config, w0=1.5)
   tilted = gaussian_beam(sim_config, w0=1.5, kx0=kx0, ky0=ky0)
 
-  assert jnp.allclose(jnp.abs(straight), jnp.abs(tilted), atol=1e-12)
+  assert jnp.abs(straight) == pytest.approx(
+    jnp.abs(tilted), rel=1e-5, abs=1e-12,
+  )
 
   x = jnp.arange(sim_config.nx) * sim_config.dx
   y = jnp.arange(sim_config.ny) * sim_config.dy
   expected = jnp.exp(1j * (kx0 * x[:, None] + ky0 * y[None, :]))
-  assert jnp.allclose(tilted, straight * expected, atol=1e-10)
+  assert tilted == pytest.approx(straight * expected, rel=1e-5, abs=1e-10)

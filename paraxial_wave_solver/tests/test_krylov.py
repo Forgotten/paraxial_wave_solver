@@ -24,7 +24,7 @@ def test_square_root_dense_mixed_spectrum(x64):
   result = jax.jit(lambda v: pws.square_root_action(
     lambda u: jnp.asarray(matrix)@u, v, krylov_dim=12, rtol=1e-10))(field)
   assert result.converged
-  np.testing.assert_allclose(result.solution, exact, atol=2e-13)
+  assert result.solution == pytest.approx(exact, rel=1e-7, abs=2e-13)
 
 
 def test_krylov_dimension_convergence(x64):
@@ -42,16 +42,21 @@ def test_krylov_dimension_convergence(x64):
 
 @pytest.mark.parametrize('eigenvalue', [-4., 0., 9.])
 def test_invariant_and_zero_field(eigenvalue, x64):
-  for field in (jnp.ones((4, 4), dtype=complex), jnp.zeros((4, 4), dtype=complex)):
-    result = pws.square_root_action(lambda v: eigenvalue*v, field, krylov_dim=4)
+  for field in (jnp.ones((4, 4), dtype=complex),
+                jnp.zeros((4, 4), dtype=complex)):
+    result = pws.square_root_action(lambda v: eigenvalue*v, field,
+                                    krylov_dim=4)
     assert result.converged
-    np.testing.assert_allclose(result.solution, np.sqrt(eigenvalue+0j)*field,
-                               atol=1e-13)
+    assert result.solution == pytest.approx(
+      np.sqrt(eigenvalue+0j)*field, rel=1e-7, abs=1e-13,
+    )
 
 
 def test_insufficient_dimension_and_nonhermitian_projection(x64):
   field = jnp.ones(8, dtype=complex)
-  result = pws.square_root_action(lambda v: jnp.arange(8)*v, field, krylov_dim=1)
+  result = pws.square_root_action(
+    lambda v: jnp.arange(8) * v, field, krylov_dim=1
+  )
   assert not result.converged
   result = pws.square_root_action(lambda v: 1j*v, field, krylov_dim=4)
   assert not result.converged
@@ -69,7 +74,7 @@ def test_propagating_and_evanescent_modes(method, x64):
     q = 2*np.pi*mode/sim.lx
     lap = -q*q if method == 'spectral' else -4*np.sin(q*sim.dx/2)**2/sim.dx**2
     exact = field*np.exp(1j*sim.lz*(np.sqrt(sim.k**2+lap+0j)-sim.k))
-    np.testing.assert_allclose(out, exact, atol=2e-12)
+    assert out == pytest.approx(exact, rel=1e-7, abs=2e-12)
     assert np.linalg.norm(out) <= np.linalg.norm(field)*(1+1e-12)
 
 
@@ -77,7 +82,8 @@ def test_range_dependent_midpoint_convergence(x64):
   n, length = 4, 1.
   sim = pws.SimulationConfig(n, n, 1., 1., .1, 10, 1.)
   config = pws.SolverConfig(method='spectral', stepper='lanczos',
-                            propagator='helmholtz', krylov_dim=n*n, krylov_rtol=1e-10)
+                            propagator='helmholtz', krylov_dim=n*n,
+                            krylov_rtol=1e-10)
   x = np.arange(n)[:, None]
   medium = np.broadcast_to(.15*np.cos(2*np.pi*x/n), (n, n)).copy()
   initial = np.broadcast_to(1+.2*np.sin(2*np.pi*x/n), (n, n)).astype(complex)
@@ -92,8 +98,9 @@ def test_range_dependent_midpoint_convergence(x64):
     values, vectors = eigh(h)
     return 1j*((vectors*np.sqrt(values+0j))@vectors.conj().T@field-sim.k*field)
 
-  reference_result = solve_ivp(rhs, (0, length), initial.ravel(), method='DOP853',
-                        rtol=2e-13, atol=2e-14)
+  reference_result = solve_ivp(
+    rhs, (0, length), initial.ravel(), method='DOP853', rtol=2e-13, atol=2e-14
+  )
   reference = reference_result.y[:, -1]
   errors = []
   for nz in (4, 8, 16):
@@ -106,7 +113,7 @@ def test_range_dependent_midpoint_convergence(x64):
                   / np.linalg.norm(reference))
   assert min(errors) > 100*reference_result.relative_uncertainty
   rates = np.log2(np.array(errors[:-1])/errors[1:])
-  assert np.all(np.abs(rates-2) < .1), (errors, rates)
+  assert rates == pytest.approx(2, abs=.1), (errors, rates)
 
 
 def test_rejected_models_and_unresolved_action(x64):
@@ -121,7 +128,9 @@ def test_rejected_models_and_unresolved_action(x64):
     pws.ParaxialWaveSolver(dataclasses.replace(sim, n2=.1), config,
                            pws.PMLConfig(0, 0))
   field = jnp.ones((6, 6), dtype=complex)
-  obj = pws.ParaxialWaveSolver(sim, config, pws.PMLConfig(0, 0), lambda z, m: m)
+  obj = pws.ParaxialWaveSolver(
+    sim, config, pws.PMLConfig(0, 0), lambda z, m: m
+  )
   for medium in (.1j, .1*jnp.arange(6)[:, None]):
     out, _ = obj.solve(field, medium=medium)
     assert np.all(np.isnan(out))
@@ -134,11 +143,11 @@ def test_parameter_override_matches_constant_medium_phase(x64):
                           propagator='helmholtz'),
     pws.PMLConfig(0, 0), lambda z, m: m,
   )
+  operators = obj.build_operators({'k0': 3., 'n0': 1.5, 'dz': .2})
   out, zs = obj.solve(jnp.ones((4, 4), dtype=complex), medium=.2, z_0=.3,
-                      operators=obj.build_operators({'k0': 3., 'n0': 1.5, 'dz': .2}),
-                      observable_fn=lambda f, z: z)
-  np.testing.assert_allclose(out, np.exp(1j*3*.2*.6), atol=1e-13)
-  np.testing.assert_allclose(zs, [.3, .5, .7], atol=1e-13)
+                      operators=operators, observable_fn=lambda f, z: z)
+  assert out == pytest.approx(np.exp(1j*3*.2*.6), rel=1e-7, abs=1e-13)
+  assert zs == pytest.approx([.3, .5, .7], rel=1e-7, abs=1e-13)
 
 
 def test_fractional_laplacian_plane_wave(x64):
@@ -150,7 +159,9 @@ def test_fractional_laplacian_plane_wave(x64):
     lambda u: jnp.fft.ifft2(symbol*jnp.fft.fft2(u)), field, krylov_dim=8,
   )
   assert result.converged
-  np.testing.assert_allclose(result.solution, (2*np.pi/(n*.5))*field, atol=1e-12)
+  assert result.solution == pytest.approx(
+    (2*np.pi/(n*.5))*field, rel=1e-7, abs=1e-12,
+  )
 
 
 def test_default_precision_root_action():
@@ -158,7 +169,7 @@ def test_default_precision_root_action():
   values = jnp.linspace(1., 4., 8, dtype=jnp.float32)
   result = pws.square_root_action(lambda u: values*u, field, krylov_dim=8)
   assert result.converged
-  np.testing.assert_allclose(result.solution, np.sqrt(values), rtol=3e-6, atol=3e-6)
+  assert result.solution == pytest.approx(np.sqrt(values), rel=3e-6, abs=3e-6)
 
 
 @pytest.mark.parametrize('kwargs', [dict(krylov_dim=0), dict(krylov_rtol=0)])

@@ -29,10 +29,11 @@ def test_phi_functions_against_augmented_matrix(dtype, tolerance, x64):
     matrix = np.diag(np.ones(3), 1).astype(complex)
     matrix[0, 0] = value
     reference = expm(matrix)[0, 1:]
-    np.testing.assert_allclose([a[i] for a in actual], reference,
-                               atol=tolerance, rtol=tolerance)
+    assert [a[i] for a in actual] == pytest.approx(
+      reference, rel=tolerance, abs=tolerance,
+    )
   derivative = jax.jacfwd(lambda t: jnp.stack(phi_functions(t+0j)))(0.)
-  np.testing.assert_allclose(derivative, [1/2, 1/6, 1/24], atol=1e-12)
+  assert derivative == pytest.approx([1/2, 1/6, 1/24], rel=1e-7, abs=1e-12)
 
 
 def test_vacuum_exact_beyond_rk4_stability_limit(x64):
@@ -40,7 +41,9 @@ def test_vacuum_exact_beyond_rk4_stability_limit(x64):
   psi = jnp.exp(2j*jnp.pi*3*jnp.arange(8)[:, None]/8)*jnp.ones((1, 8))
   out, _ = ParaxialWaveSolver(sim, ETD, NO_PML).solve(psi)
   q = 2*np.pi*3/sim.lx
-  np.testing.assert_allclose(out, psi*np.exp(-1j*sim.lz*q*q/(2*sim.k)), atol=1e-11)
+  assert out == pytest.approx(
+    psi*np.exp(-1j*sim.lz*q*q/(2*sim.k)), rel=1e-7, abs=1e-11,
+  )
 
 
 @pytest.mark.parametrize('kerr,absorber', [(False, False), (True, False),
@@ -59,12 +62,12 @@ def test_fourth_order_with_range_variation_and_absorption(kerr, absorber, x64):
   def rhs(z, flat):
     field = flat.reshape(n, n)
     lap = np.fft.ifft2(symbol*np.fft.fft2(field))
-    return (1j*lap/(2*base.k)
-            + 1j*base.k0*(medium*np.cos(z)+.01j
-                         + base.n2*np.abs(field)**2)*field - sigma*field).ravel()
+    index = medium*np.cos(z) + .01j + base.n2*np.abs(field)**2
+    return (1j*lap/(2*base.k) + 1j*base.k0*index*field
+            - sigma*field).ravel()
 
-  reference_result = solve_ivp(rhs, (0., length), initial.ravel(), method='DOP853',
-                        rtol=2e-13, atol=2e-14)
+  reference_result = solve_ivp(rhs, (0., length), initial.ravel(),
+                               method='DOP853', rtol=2e-13, atol=2e-14)
   reference = reference_result.y[:, -1]
   errors = []
   for nz in (4, 8, 16):
@@ -87,7 +90,7 @@ def test_zero_diffraction_recovers_rk4(x64):
   out, _ = solver.solve(psi, medium=index)
   a = 1j*sim.k0*index*sim.dz
   expected = sum(a**j/math.factorial(j) for j in range(5))
-  np.testing.assert_allclose(out, psi*expected, atol=1e-12)
+  assert out == pytest.approx(psi*expected, rel=1e-7, abs=1e-12)
 
 
 def test_gradient_overrides_history_and_batching(x64):
@@ -104,18 +107,22 @@ def test_gradient_overrides_history_and_batching(x64):
 
   eps = 1e-5
   exact = (objective(1.+eps)-objective(1.-eps))/(2*eps)
-  assert float(jax.grad(objective)(1.)) == pytest.approx(float(exact), rel=1e-7)
-  np.testing.assert_allclose(jax.vmap(objective)(jnp.array([1., 1.1])),
-                             [objective(1.), objective(1.1)], atol=1e-12)
+  assert float(jax.grad(objective)(1.0)) == pytest.approx(
+    float(exact), rel=1e-7
+  )
+  assert jax.vmap(objective)(jnp.array([1., 1.1])) == pytest.approx(
+    [objective(1.), objective(1.1)], rel=1e-7, abs=1e-12,
+  )
   _, zs = solver.solve(psi, medium=.1,
                        operators=solver.build_operators({'dz': .2}),
                        observable_fn=lambda f, z: z)
-  np.testing.assert_allclose(zs, [.0, .2, .4, .6], atol=1e-12)
+  assert zs == pytest.approx([.0, .2, .4, .6], rel=1e-7, abs=1e-12)
 
 
 @pytest.mark.parametrize('kwargs', [dict(method='finite_difference'),
                                    dict(propagator='wide_angle'),
-                                   dict(splitting_order=4), dict(dealias=True)])
+                                   dict(splitting_order=4),
+                                   dict(dealias=True)])
 def test_unsupported_etd_combinations(kwargs):
   with pytest.raises(ValueError):
     SolverConfig(**{'method': 'spectral', 'stepper': 'etdrk4', **kwargs})
@@ -124,7 +131,9 @@ def test_unsupported_etd_combinations(kwargs):
 def test_etd_rejects_stretching():
   sim = SimulationConfig(8, 8, 1., 1., .1, 1, 1.)
   with pytest.raises(ValueError, match='stretching'):
-    ParaxialWaveSolver(sim, ETD, PMLConfig(1, 1, 1., use_complex_stretching=True))
+    ParaxialWaveSolver(
+      sim, ETD, PMLConfig(1, 1, 1.0, use_complex_stretching=True)
+    )
 
 
 def test_default_precision_with_complex_index():
@@ -133,7 +142,7 @@ def test_default_precision_with_complex_index():
   psi = jnp.ones((8, 8), dtype=jnp.complex64)
   out, _ = solver.solve(psi, return_history=False)
   exact = np.exp(1j*sim.k0*(.1+.02j)*sim.lz)
-  np.testing.assert_allclose(out, exact, atol=3e-6, rtol=3e-6)
+  assert out == pytest.approx(exact, rel=3e-6, abs=3e-6)
 
 
 @pytest.mark.parametrize('name', ['k0', 'n0', 'dz'])
@@ -152,7 +161,7 @@ def test_parameter_override_matches_fresh_solver(name, x64):
   ops = solver.build_operators({name: getattr(updated, name)})
   out, _ = solver.solve(psi, medium=.1, operators=ops)
   expected, _ = fresh.solve(psi, medium=.1)
-  np.testing.assert_allclose(out, expected, atol=1e-12)
+  assert out == pytest.approx(expected, rel=1e-7, abs=1e-12)
 
 
 def test_initial_field_gradient_and_checkpoint(x64):
@@ -167,7 +176,7 @@ def test_initial_field_gradient_and_checkpoint(x64):
 
   gradient = jax.grad(objective)(psi, True)
   plain = jax.grad(objective)(psi, False)
-  np.testing.assert_allclose(gradient, plain, atol=1e-12)
+  assert gradient == pytest.approx(plain, rel=1e-7, abs=1e-12)
   eps = 1e-5
   numeric = (objective(psi+eps*direction, True)
              - objective(psi-eps*direction, True))/(2*eps)
@@ -186,13 +195,15 @@ def test_fourier_carry_matches_physical_steps(checkpoint, x64):
   for i in range(sim.nz):
     if i % 2 == 0:
       history.append(expected)
-    expected = solver._step_fn(expected, .3+i*sim.dz, solver._operators, medium)
+    expected = solver._step_fn(expected, .3+i*sim.dz, solver._operators,
+                               medium)
   out, saved = solver.solve(psi, z_0=.3, medium=medium, save_every=2,
                             checkpoint=checkpoint)
-  np.testing.assert_allclose(out, expected, atol=2e-14)
-  np.testing.assert_allclose(saved, history, atol=2e-14)
+  assert out == pytest.approx(expected, rel=1e-7, abs=2e-14)
+  assert saved == pytest.approx(jnp.stack(history), rel=1e-7, abs=2e-14)
   _, observed = solver.solve(psi, z_0=.3, medium=medium, save_every=2,
                              checkpoint=checkpoint,
                              observable_fn=lambda f, z: jnp.sum(jnp.abs(f)**2))
-  np.testing.assert_allclose(observed, jnp.sum(jnp.abs(saved)**2, axis=(1, 2)),
-                             atol=2e-13)
+  assert observed == pytest.approx(
+    jnp.sum(jnp.abs(saved)**2, axis=(1, 2)), rel=1e-7, abs=2e-13,
+  )

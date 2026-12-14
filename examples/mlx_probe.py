@@ -18,9 +18,9 @@ def run(n, steps=32):
   initial, media, reference, uncertainty = reference_problem(n, "split_step")
   h, k, dx = 0.8 / steps, 2 * np.pi, 0.25
   q = 2 * np.pi * np.fft.fftfreq(n, d=dx)
-  multiplier = np.exp(-1j * h * (q[:, None] ** 2 + q[None, :] ** 2) / (2 * k)).astype(
-    np.complex64
-  )
+  multiplier = np.exp(
+    -1j * h * (q[:, None] ** 2 + q[None, :] ** 2) / (2 * k)
+  ).astype(np.complex64)
   field = mx.array(initial.astype(np.complex64))
   vx, vy = (mx.array(a.astype(np.float32)) for a in media)
   diffraction = mx.array(multiplier)
@@ -66,12 +66,16 @@ def main():
   if not available:
     raise RuntimeError("Metal is not accessible in this process.")
   mx.set_default_device(mx.gpu)
-  report = dict(mlx=mx.__version__, device_info=mx.metal.device_info(), rows=[])
+  report = dict(
+    mlx=mx.__version__, device_info=mx.metal.device_info(), rows=[]
+  )
   for n in (128, 256, 512):
     row = run(n)
     print(row, flush=True)
     report["rows"].append(row)
-    Path("benchmarks/mac_mlx.json").write_text(json.dumps(report, indent=2) + "\n")
+    Path("benchmarks/mac_mlx.json").write_text(
+      json.dumps(report, indent=2) + "\n"
+    )
 
 
 if __name__ == "__main__":

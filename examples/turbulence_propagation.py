@@ -42,7 +42,8 @@ def initialize_laguerre(
 
   if len(coeffs) != len(modes):
     raise ValueError(
-      f"Length of coeffs ({len(coeffs)}) does not match length of modes ({len(modes)})."
+      f"Length of coeffs ({len(coeffs)}) does not match "
+      f"length of modes ({len(modes)})."
     )
 
   def lg_beam(z):
@@ -113,7 +114,9 @@ def run_simulation_total(
   psi_current = psi_0
   histories = []
   current_z = 0.0
-  print(f"Starting simulation: {num_chunks} chunks of {sim_config.nz} steps each.")
+  print(
+    f"Starting simulation: {num_chunks} chunks of {sim_config.nz} steps each."
+  )
 
   for i in range(num_chunks):
     print(f"Simulating chunk {i+1}/{num_chunks} (z={current_z:.2f}m)...")
@@ -144,7 +147,7 @@ def run_simulation_total(
 
 
 def main(N_simulations, Cn2, output_filename, coeffs=None):
-  """Runs a turbulent beam propagation simulation and saves visualization plots.
+  """Runs a turbulent beam propagation and saves visualization plots.
 
   Args:
     N_simulations: Number of sequential propagation chunks to simulate.
@@ -156,8 +159,8 @@ def main(N_simulations, Cn2, output_filename, coeffs=None):
   if coeffs is None:
     coeffs = jnp.array([1.0, 0.0, 1.0, 1.0])
 
-  psi_history_total, psi_0, psi_analytical, z_final, sim_config = run_simulation_total(
-    coeffs, Cn2, N_simulations
+  psi_history_total, psi_0, psi_analytical, z_final, sim_config = (
+    run_simulation_total(coeffs, Cn2, N_simulations)
   )
 
   psi_final = psi_history_total[-1]
@@ -211,6 +214,8 @@ def main(N_simulations, Cn2, output_filename, coeffs=None):
 
 
 if __name__ == "__main__":
-  main(N_simulations=1, Cn2=4.4e-10, output_filename="test_turbulence_easy.png")
-  main(N_simulations=1, Cn2=4.4e-9, output_filename="test_turbulence_medium.png")
+  main(N_simulations=1, Cn2=4.4e-10,
+       output_filename="test_turbulence_easy.png")
+  main(N_simulations=1, Cn2=4.4e-9,
+       output_filename="test_turbulence_medium.png")
   main(N_simulations=1, Cn2=4.4e-8, output_filename="test_turbulence_hard.png")

@@ -61,10 +61,13 @@ def exponential_plan(norm_bound, max_substeps=256, *, rtol=1e-12,
     count = jnp.maximum(1., jnp.ceil(safe))
   else:
     thresholds = jnp.asarray([
-      _taylor_threshold(m, math.log(rtol)-math.log(max_substeps)) for m in _DEGREES
+      _taylor_threshold(m, math.log(rtol)-math.log(max_substeps))
+      for m in _DEGREES
     ])
     counts = jnp.maximum(1., jnp.ceil(safe/thresholds))
-    costs = jnp.where(counts <= max_substeps, counts*jnp.array(_DEGREES), jnp.inf)
+    costs = jnp.where(
+      counts <= max_substeps, counts * jnp.array(_DEGREES), jnp.inf
+    )
     selected = jnp.argmin(costs)
     degree = jnp.array(_DEGREES)[selected]
     count = counts[selected]
@@ -79,7 +82,9 @@ def exponential_action(
   max_substeps: int = 256, *, rtol: float = 1e-12,
   backend: str = 'adaptive_taylor',
 ) -> Field:
-  """Applies exp(B) by repeated scaled polynomial actions without dense matrices.
+  """Applies exp(B) by repeated scaled polynomial actions.
+
+  No dense matrix is formed.
 
   norm_bound must bound the induced 2-norm of B. The selected degree and
   scaling minimize matvec count among the available candidates. A fixed loop

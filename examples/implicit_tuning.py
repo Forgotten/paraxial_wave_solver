@@ -1,4 +1,4 @@
-"""Compare implicit solve tolerances and warm starts against checked references.
+"""Compare implicit solve tolerances and warm starts against references.
 
 Run from the project root: python examples/implicit_tuning.py --n 128.
 A linear residual tolerance is not a bound on the final propagation error.

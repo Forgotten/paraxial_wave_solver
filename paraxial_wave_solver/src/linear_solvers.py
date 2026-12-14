@@ -58,7 +58,9 @@ def solve_linear_system(
   solution, _ = gmres(
     matvec, rhs, M=preconditioner, tol=rtol, atol=0.0,
     x0=None if x0 is None else jax.lax.stop_gradient(x0),
-    maxiter=maxiter, restart=min(restart, rhs.size), solve_method='incremental',
+    maxiter=maxiter,
+    restart=min(restart, rhs.size),
+    solve_method='incremental',
   )
   norm = jnp.linalg.norm(rhs)
   residual = jnp.linalg.norm(matvec(solution) - rhs)

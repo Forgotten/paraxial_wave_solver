@@ -15,15 +15,21 @@ def test_nonuniform_cubic_matches_independent_spline_and_c2(x64):
   medium = pws.make_sampled_medium(z, values)
   reference = CubicSpline(z, values)
   queries = np.linspace(0, 1, 31)
-  actual = jax.jit(jax.vmap(pws.sample_medium, in_axes=(0, None)))(queries, medium)
-  np.testing.assert_allclose(actual, reference(queries), atol=2e-14)
+  actual = jax.jit(jax.vmap(pws.sample_medium, in_axes=(0, None)))(
+    queries, medium
+  )
+  assert actual == pytest.approx(reference(queries), rel=1e-7, abs=2e-14)
   coefficients = np.asarray(medium.coefficients)
   h = np.diff(z)[:-1]
   # Match value, slope, and second derivative at every interior knot.
   a, b, c, d = coefficients[:-1].T
-  np.testing.assert_allclose(a+h*(b+h*(c+h*d)), coefficients[1:, 0], atol=1e-14)
-  np.testing.assert_allclose(b+2*c*h+3*d*h*h, coefficients[1:, 1], atol=1e-14)
-  np.testing.assert_allclose(2*c+6*d*h, 2*coefficients[1:, 2], atol=1e-14)
+  assert a+h*(b+h*(c+h*d)) == pytest.approx(
+    coefficients[1:, 0], rel=1e-7, abs=1e-14,
+  )
+  assert b+2*c*h+3*d*h*h == pytest.approx(
+    coefficients[1:, 1], rel=1e-7, abs=1e-14,
+  )
+  assert 2*c+6*d*h == pytest.approx(2*coefficients[1:, 2], rel=1e-7, abs=1e-14)
 
 
 @pytest.mark.parametrize('kind,order', [('linear', 2), ('cubic', 4)])
@@ -36,7 +42,7 @@ def test_sample_grid_convergence(kind, order, x64):
     actual = jax.vmap(pws.sample_medium, in_axes=(0, None))(query, medium)
     errors.append(np.max(np.abs(actual-np.exp(query))))
   rates = np.log2(np.array(errors[:-1])/errors[1:])
-  assert np.all(np.abs(rates-order) < .25), (errors, rates)
+  assert rates == pytest.approx(order, abs=.25), (errors, rates)
 
 
 def test_sample_gradients_and_invalid_inputs(x64):
@@ -46,9 +52,10 @@ def test_sample_gradients_and_invalid_inputs(x64):
     return pws.sample_medium(.37, pws.make_sampled_medium(z, v))
   direction = jnp.arange(5.)
   eps = 1e-5
-  expected = (objective(values+eps*direction)-objective(values-eps*direction))/(2*eps)
-  assert float(jnp.dot(jax.grad(objective)(values), direction)) == pytest.approx(
-    float(expected), rel=1e-9)
+  expected = (objective(values+eps*direction)
+              - objective(values-eps*direction))/(2*eps)
+  directional = jnp.dot(jax.grad(objective)(values), direction)
+  assert float(directional) == pytest.approx(float(expected), rel=1e-9)
   medium = pws.make_sampled_medium(z, values)
   assert np.isnan(pws.sample_medium(-.01, medium))
   assert np.isnan(pws.sample_medium(1.01, medium))
@@ -63,8 +70,10 @@ def test_sample_gradients_and_invalid_inputs(x64):
 def test_layered_media_endpoint_sampling(stepper, x64):
   sim = pws.SimulationConfig(4, 4, 1., 1., .6, 2, 1.)
   solver = pws.ParaxialWaveSolver(
-    sim, pws.SolverConfig(method='spectral', stepper=stepper, linear_rtol=1e-12),
-    pws.PMLConfig(0, 0), lambda z, medium: medium,
+    sim,
+    pws.SolverConfig(method='spectral', stepper=stepper, linear_rtol=1e-12),
+    pws.PMLConfig(0, 0),
+    lambda z, medium: medium,
   )
   boundaries = [.2, .63, 1.4]
   indices = [.3+.01j, -.2+.02j]
@@ -73,19 +82,23 @@ def test_layered_media_endpoint_sampling(stepper, x64):
     config=pws.AdaptiveConfig(rtol=1e-9, atol=1e-11),
   )
   phases = sim.k0*np.cumsum(np.array(indices)*np.diff(boundaries))
-  np.testing.assert_allclose(result.history[1:, 0, 0], np.exp(1j*phases), atol=1e-7)
-  np.testing.assert_array_equal(result.z, boundaries)
+  assert result.history[1:, 0, 0] == pytest.approx(
+    np.exp(1j*phases), rel=1e-7, abs=1e-7,
+  )
+  assert result.z == pytest.approx(boundaries, rel=0, abs=0)
   assert sum(result.step_sizes) == pytest.approx(1.2)
 
 
 def test_mandatory_stops_do_not_add_history(x64):
   sim = pws.SimulationConfig(4, 4, 1., 1., .5, 2, 1.)
   solver = pws.ParaxialWaveSolver(
-    sim, pws.SolverConfig(method='spectral', stepper='etdrk4'), pws.PMLConfig(0, 0),
+    sim,
+    pws.SolverConfig(method='spectral', stepper='etdrk4'),
+    pws.PMLConfig(0, 0),
   )
   result = solver.solve_adaptive(jnp.ones((4, 4), dtype=complex),
                                  stop_z=[.13, .71])
-  np.testing.assert_array_equal(result.z, [1.])
+  assert result.z == pytest.approx([1.], rel=0, abs=0)
   for stop in (.13, .71, 1.):
     assert np.min(np.abs(np.cumsum(result.step_sizes)-stop)) < 1e-14
   with pytest.raises(ValueError, match='stop_z'):

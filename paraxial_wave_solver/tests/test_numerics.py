@@ -99,7 +99,8 @@ def test_splitting_weights_rejects_unknown_order():
 
 
 def test_yoshida_composition_is_fourth_order(x64):
-  """Order 4 converges as dz**4, against an independently computed reference."""
+  """Order 4 converges as dz**4 against an independently computed reference.
+  """
   nx = ny = 64
   dx = dy = 0.2
   lz = 20.0
@@ -181,8 +182,10 @@ def test_wide_angle_matches_paraxial_for_a_narrow_beam(x64):
   sim_config = SimulationConfig(
     nx=256, ny=256, dx=0.1, dy=0.1, dz=0.02, nz=50, wavelength=1.0
   )
-  psi_0 = gaussian_beam(sim_config, w0=4.0)   # theta ~ 0.08 rad
-  assert float(jnp.abs(psi_0)[0, :].max()) < 1e-4, "beam must not reach the edge"
+  psi_0 = gaussian_beam(sim_config, w0=4.0)   # theta ~ 0.08 rad.
+  assert jnp.abs(psi_0)[0, :] == pytest.approx(0, abs=1e-4), (
+    "beam must not reach the edge"
+  )
 
   wide = SolverConfig(method='spectral', stepper='split_step',
                       propagator='wide_angle')
@@ -238,7 +241,9 @@ def test_wide_angle_decays_evanescent_components(x64):
   assert bool(jnp.any(evanescent)), "test grid must reach past the light line"
   assert bool(jnp.all(jnp.isfinite(jnp.abs(operator))))
   # Propagating modes keep unit magnitude; evanescent ones are damped.
-  assert jnp.allclose(jnp.abs(operator[~evanescent]), 1.0, atol=1e-6)
+  assert jnp.abs(operator[~evanescent]) == pytest.approx(
+    1.0, rel=1e-5, abs=1e-6,
+  )
   assert float(jnp.max(jnp.abs(operator[evanescent]))) < 1.0
 
 
@@ -271,7 +276,7 @@ def test_kerr_conserves_power(x64):
     psi_0, return_history=False)
   power_in = jnp.sum(jnp.abs(psi_0)**2)
   power_out = jnp.sum(jnp.abs(psi_final)**2)
-  assert jnp.abs(power_in - power_out) / power_in < 1e-10
+  assert power_out == pytest.approx(power_in, rel=1e-10, abs=0)
 
 
 @pytest.mark.parametrize("stepper,extra", [
@@ -290,7 +295,7 @@ def test_kerr_self_focuses_and_self_defocuses(stepper, extra, x64):
   widths = {}
   for label, n2 in (('focus', 0.02), ('linear', 0.0), ('defocus', -0.02)):
     sim_config = build(n2)
-    psi_0 = _gaussian(sim_config, width=1.5) * 2.0   # enough intensity to act
+    psi_0 = _gaussian(sim_config, width=1.5) * 2.0   # enough intensity to act.
     psi_final, _ = ParaxialWaveSolver(sim_config, cfg, NO_PML).solve(
       psi_0, return_history=False)
     widths[label] = _second_moment_width(sim_config, psi_final)

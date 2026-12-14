@@ -19,15 +19,19 @@ from paraxial_wave_solver.tests.reference_solutions import (
 @pytest.mark.parametrize('preconditioner', ['diffraction', 'mean_medium'])
 @pytest.mark.parametrize('warm', [False, True])
 @pytest.mark.parametrize('boundary', ['spectral', 'fd_absorber', 'fd_stretch'])
-def test_range_dependent_order(stepper, order, boundary, warm, preconditioner, x64):
+def test_range_dependent_order(
+  stepper, order, boundary, warm, preconditioner, x64
+):
   n, length = 4, 1.2
   base = pws.SimulationConfig(n, n, 1., 1., .1, 12, 1.)
   sc = pws.SolverConfig(method='spectral' if boundary == 'spectral'
                         else 'finite_difference', stepper=stepper,
-                        linear_rtol=2e-13, linear_restart=32, linear_warm_start=warm,
+                        linear_rtol=2e-13, linear_restart=32,
+                        linear_warm_start=warm,
                         stage_preconditioner=preconditioner)
+  stretch = boundary == 'fd_stretch'
   pml = (pws.PMLConfig(0, 0) if boundary == 'spectral' else
-         pws.PMLConfig(1, 1, .2, use_complex_stretching=boundary == 'fd_stretch'))
+         pws.PMLConfig(1, 1, .2, use_complex_stretching=stretch))
   obj = pws.ParaxialWaveSolver(base, sc, pml)
   # Form the independently integrated semidiscrete ODE, not an RK reference.
   lap_fn = _make_laplacian_fn(sc, base, obj._use_stretch)
@@ -47,20 +51,22 @@ def test_range_dependent_order(stepper, order, boundary, warm, preconditioner, x
   exact = reference_result.y[:, -1]
   errors = []
   for nz in (4, 8, 16):
-    obj = pws.ParaxialWaveSolver(dataclasses.replace(base, dz=length/nz, nz=nz),
-                                 sc, pml, lambda z, m: m*jnp.cos(2*z)+.02j)
-    out, _ = obj.solve(jnp.asarray(initial.reshape(n, n)), medium=jnp.asarray(index),
-                       return_history=False)
+    obj = pws.ParaxialWaveSolver(
+      dataclasses.replace(base, dz=length/nz, nz=nz),
+      sc, pml, lambda z, m: m*jnp.cos(2*z)+.02j,
+    )
+    out, _ = obj.solve(jnp.asarray(initial.reshape(n, n)),
+                       medium=jnp.asarray(index), return_history=False)
     errors.append(np.linalg.norm(np.asarray(out).ravel()-exact)/np.linalg.norm(exact))
   assert min(errors) > 100*reference_result.relative_uncertainty
   rates = np.log2(np.array(errors[:-1])/errors[1:])
-  assert np.all(np.abs(rates-order) < .35), (errors, rates)
+  assert rates == pytest.approx(order, abs=.35), (errors, rates)
 
 
 def test_tableau_consistency(x64):
   for name in ('gauss4', 'radau5'):
     a, b, c = collocation_tableau(name)
-    np.testing.assert_allclose(a.sum(axis=1), c, atol=1e-15)
+    assert a.sum(axis=1) == pytest.approx(c, rel=1e-7, abs=1e-15)
     assert float(b.sum()) == pytest.approx(1.)
   with pytest.raises(ValueError):
     collocation_tableau('unknown')
@@ -70,7 +76,9 @@ def test_gauss_conservation_and_radau_stiff_decay(x64):
   sim = pws.SimulationConfig(4, 4, 1., 1., 1., 1, 1.)
   outputs = {}
   for stepper in ('gauss4', 'radau5'):
-    sc = pws.SolverConfig(method='spectral', stepper=stepper, linear_rtol=1e-12)
+    sc = pws.SolverConfig(
+      method='spectral', stepper=stepper, linear_rtol=1e-12
+    )
     obj = pws.ParaxialWaveSolver(sim, sc, pws.PMLConfig(0, 0), lambda z, m: m)
     psi = jnp.ones((4, 4), dtype=complex)
     out, _ = obj.solve(psi, medium=1000j/sim.k0)
@@ -88,18 +96,22 @@ def test_gradient_overrides_and_failure(stepper, preconditioner, x64):
   sim = pws.SimulationConfig(4, 4, 1., 1., .1, 3, 1.)
   sc = pws.SolverConfig(method='spectral', stepper=stepper, linear_rtol=1e-12,
                         stage_preconditioner=preconditioner)
-  obj = pws.ParaxialWaveSolver(sim, sc, pws.PMLConfig(0, 0), lambda z, m: m*(1+z))
+  obj = pws.ParaxialWaveSolver(
+    sim, sc, pws.PMLConfig(0, 0), lambda z, m: m * (1 + z)
+  )
   psi = jnp.ones((4, 4), dtype=complex)
 
   def objective(a):
-    out, zs = obj.solve(psi, medium=a*.2,
-                        operators=obj.build_operators({'dz': .1*a, 'k0': 6.*a}),
+    operators = obj.build_operators({'dz': .1*a, 'k0': 6.*a})
+    out, zs = obj.solve(psi, medium=a*.2, operators=operators,
                         observable_fn=lambda f, z: z)
     return jnp.real(out[0, 0])+jnp.sum(zs)
 
   eps = 1e-5
   exact = (objective(1+eps)-objective(1-eps))/(2*eps)
-  assert float(jax.grad(objective)(1.)) == pytest.approx(float(exact), rel=1e-7)
+  assert float(jax.grad(objective)(1.0)) == pytest.approx(
+    float(exact), rel=1e-7
+  )
   failed = pws.ParaxialWaveSolver(
     sim, dataclasses.replace(sc, linear_maxiter=1, linear_restart=1),
     pws.PMLConfig(0, 0), lambda z, m: m,
@@ -107,7 +119,8 @@ def test_gradient_overrides_and_failure(stepper, preconditioner, x64):
   out, _ = failed.solve(psi, medium=jnp.arange(4)[:, None])
   assert np.all(np.isnan(out))
   with pytest.raises(ValueError, match='n2=0'):
-    pws.ParaxialWaveSolver(dataclasses.replace(sim, n2=.1), sc, pws.PMLConfig(0, 0))
+    pws.ParaxialWaveSolver(dataclasses.replace(sim, n2=.1), sc,
+                           pws.PMLConfig(0, 0))
 
 
 @pytest.mark.parametrize('stepper', ['gauss4', 'radau5'])
@@ -133,4 +146,4 @@ def test_mean_medium_exact_preconditioner(stepper, x64):
         stages = np.linalg.solve(np.eye(len(c))-sim.dz*a*generator[None, :],
                                  np.full(len(c), spectrum[i, j]))
         spectrum[i, j] += sim.dz*np.dot(b, generator*stages)
-  np.testing.assert_allclose(out, np.fft.ifft2(spectrum), rtol=1e-11, atol=1e-12)
+  assert out == pytest.approx(np.fft.ifft2(spectrum), rel=1e-11, abs=1e-12)

@@ -49,7 +49,8 @@ def main():
   centre_y = sim_config.ny // 2
   fig, axes = plt.subplots(2, 2, figsize=(15, 10))
 
-  image = axes[0, 0].imshow((jnp.abs(psi_0)**2).T, origin='lower', cmap='inferno')
+  image = axes[0, 0].imshow((jnp.abs(psi_0)**2).T, origin='lower',
+                            cmap='inferno')
   axes[0, 0].set_title('Initial Intensity (z=0)')
   axes[0, 0].axis('off')
   plt.colorbar(image, ax=axes[0, 0], fraction=0.046)

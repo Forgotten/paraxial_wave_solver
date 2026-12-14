@@ -42,7 +42,9 @@ def _turbulence_solver(nx=32, nz=8):
       jax.random.fold_in(key, step), sim_config, CORRELATION_LENGTH, STRENGTH
     )
 
-  solver = ParaxialWaveSolver(sim_config, solver_config, pml_config, delta_n_fn)
+  solver = ParaxialWaveSolver(
+    sim_config, solver_config, pml_config, delta_n_fn
+  )
   return solver, sim_config, gaussian_beam(sim_config, w0=2e-3)
 
 
@@ -62,7 +64,7 @@ def test_ensemble_matches_serial_loop(x64):
   )
 
   assert batched.shape == serial.shape
-  assert jnp.allclose(batched, serial, atol=1e-12)
+  assert batched == pytest.approx(serial, rel=1e-5, abs=1e-12)
 
 
 @pytest.mark.parametrize('chunk_size', [1, 2, 3, 4, 8, 16])
@@ -75,7 +77,7 @@ def test_chunk_size_does_not_change_results(chunk_size, x64):
   chunked, _ = ensemble_solve(solver, psi_0, keys, chunk_size=chunk_size)
 
   assert chunked.shape == (8, 32, 32)
-  assert jnp.allclose(reference, chunked, atol=1e-12)
+  assert reference == pytest.approx(chunked, rel=1e-5, abs=1e-12)
 
 
 @pytest.mark.parametrize(
@@ -92,7 +94,7 @@ def test_ragged_ensemble_is_trimmed(n_realizations, chunk_size, x64):
   )
 
   assert fields.shape[0] == n_realizations
-  assert jnp.allclose(fields, serial, atol=1e-12)
+  assert fields == pytest.approx(serial, rel=1e-5, abs=1e-12)
 
 
 def test_distinct_keys_give_distinct_fields():
@@ -104,7 +106,7 @@ def test_distinct_keys_give_distinct_fields():
 
   for i in range(4):
     for j in range(i + 1, 4):
-      assert not jnp.allclose(fields[i], fields[j], atol=1e-8)
+      assert fields[i] != pytest.approx(fields[j], rel=1e-5, abs=1e-8)
 
 
 def test_typed_prng_keys_are_accepted():
@@ -172,7 +174,7 @@ def test_ensemble_is_jittable_and_differentiable(x64):
   expected = 2 * 2.0 * objective(1.0)
 
   assert jnp.isfinite(gradient)
-  assert jnp.allclose(gradient, expected, rtol=1e-8)
+  assert gradient == pytest.approx(expected, rel=1e-8, abs=1e-8)
 
 
 def test_ensemble_with_observable_fn(x64):
@@ -199,7 +201,7 @@ def test_ensemble_with_observable_fn(x64):
     )[1]
     for k in keys
   ])
-  assert jnp.allclose(history, serial, atol=1e-12)
+  assert history == pytest.approx(serial, rel=1e-5, abs=1e-12)
 
 
 def test_ensemble_history_of_fields_has_a_realization_axis(x64):

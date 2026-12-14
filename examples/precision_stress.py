@@ -1,4 +1,4 @@
-"""Analytic checks for long Kerr/absorbing propagation and optical root phases."""
+"""Analytic checks for long Kerr/absorbing runs and optical root phases."""
 
 import json
 from pathlib import Path
@@ -47,16 +47,22 @@ def run():
           n = 16
           dtype = np.complex64 if precision == 32 else np.complex128
           if case == "kerr_absorption":
-            sim = pws.SimulationConfig(n, n, 1.0, 1.0, 0.01, 1000, 1.0, n2=0.03)
+            sim = pws.SimulationConfig(
+              n, n, 1.0, 1.0, 0.01, 1000, 1.0, n2=0.03
+            )
             index = 0.1 + 0.02j
             q = 2 * np.pi / n
             alpha = sim.k0 * index.imag
-            nonlinear = sim.k0 * sim.n2 * (-np.expm1(-2 * alpha * sim.lz)) / (2 * alpha)
+            nonlinear = (
+              sim.k0 * sim.n2 * (-np.expm1(-2 * alpha * sim.lz)) / (2 * alpha)
+            )
             factor = np.exp(
               -alpha * sim.lz
               + 1j
               * (
-                sim.k0 * index.real * sim.lz + nonlinear - q * q * sim.lz / (2 * sim.k)
+                sim.k0 * index.real * sim.lz
+                + nonlinear
+                - q * q * sim.lz / (2 * sim.k)
               )
             )
 
@@ -68,12 +74,16 @@ def run():
             sim = pws.SimulationConfig(n, n, 1e-5, 1e-5, 0.001, 100, 632.8e-9)
             q = 2 * np.pi / (n * sim.dx)
             # Stable analytic carrier subtraction in float64.
-            factor = np.exp(-1j * sim.lz * q * q / (np.sqrt(sim.k**2 - q * q) + sim.k))
+            factor = np.exp(
+              -1j * sim.lz * q * q / (np.sqrt(sim.k**2 - q * q) + sim.k)
+            )
             index, callback = None, None
             sc = pws.SolverConfig(
               method="spectral",
               stepper="split_step" if method == "wide_angle" else "lanczos",
-              propagator="wide_angle" if method == "wide_angle" else "helmholtz",
+              propagator="wide_angle"
+              if method == "wide_angle"
+              else "helmholtz",
               krylov_dim=16,
               krylov_rtol=2e-5 if precision == 32 else 1e-9,
             )

@@ -122,9 +122,9 @@ def test_gradient_matches_finite_differences(x64):
     numeric = _directional_finite_difference(
       objective, medium, direction, 1e-5
     )
-    assert jnp.allclose(analytic, numeric, rtol=FD_RTOL, atol=1e-9), (
-      f"seed {seed}: adjoint {analytic} vs finite difference {numeric}"
-    )
+    assert analytic == pytest.approx(
+      numeric, rel=FD_RTOL, abs=1e-9,
+    ), f"seed {seed}: adjoint {analytic} vs finite difference {numeric}"
 
 
 def test_gradient_wrt_psi_0(x64):
@@ -161,7 +161,7 @@ def test_gradient_wrt_psi_0(x64):
     # f(z) = |z|**2 at z = 3 + 4j, where grad is 6 - 8j and the derivative
     # along 1j is +8.
     analytic = jnp.real(gradient[probe] * bump)
-    assert jnp.allclose(analytic, numeric, rtol=FD_RTOL, atol=1e-9), part
+    assert analytic == pytest.approx(numeric, rel=FD_RTOL, abs=1e-9), part
 
 
 def test_gradient_wrt_medium_is_localized_to_visited_slices(x64):
@@ -215,7 +215,9 @@ def test_jvp_vjp_consistency(x64):
   _, vjp = jax.vjp(forward, medium)
   (jtv,) = vjp(v)
 
-  assert jnp.allclose(jnp.vdot(v, ju), jnp.vdot(jtv, u), rtol=1e-8, atol=1e-12)
+  assert jnp.vdot(v, ju) == pytest.approx(
+    jnp.vdot(jtv, u), rel=1e-8, abs=1e-12,
+  )
 
 
 def test_gradient_through_observable_fn(x64):
@@ -246,8 +248,8 @@ def test_gradient_through_observable_fn(x64):
   direction = jax.random.normal(jax.random.PRNGKey(4), medium.shape)
   direction = direction / jnp.linalg.norm(direction)
   numeric = _directional_finite_difference(objective, medium, direction, 1e-5)
-  assert jnp.allclose(
-    jnp.vdot(gradient, direction).real, numeric, rtol=FD_RTOL, atol=1e-9
+  assert jnp.vdot(gradient, direction).real == pytest.approx(
+    numeric, rel=FD_RTOL, abs=1e-9,
   )
 
 
@@ -270,7 +272,7 @@ def test_real_delta_n_does_not_change_power(x64):
   medium = 0.01 * jax.random.normal(
     jax.random.PRNGKey(7), (sim_config.nx, sim_config.ny, sim_config.nz)
   )
-  assert float(jnp.abs(jax.grad(power_out)(medium)).max()) < 1e-12
+  assert jax.grad(power_out)(medium) == pytest.approx(0, abs=1e-12)
 
 
 def test_gradient_of_a_diagnostic_objective(x64):
@@ -325,7 +327,7 @@ def test_vmap_of_grad_over_an_ensemble(x64):
   batched = jax.vmap(jax.grad(objective))(media)
   looped = jnp.stack([jax.grad(objective)(m) for m in media])
   assert batched.shape == media.shape
-  assert jnp.allclose(batched, looped, rtol=1e-9, atol=1e-12)
+  assert batched == pytest.approx(looped, rel=1e-9, abs=1e-12)
 
 
 # --------------------------------------------------------------------------
@@ -351,7 +353,7 @@ def test_checkpoint_gradients_match(x64):
   )
   with_ckpt = jax.grad(objective)(medium, True)
   without = jax.grad(objective)(medium, False)
-  assert jnp.allclose(with_ckpt, without, rtol=1e-8, atol=1e-12)
+  assert with_ckpt == pytest.approx(without, rel=1e-8, abs=1e-12)
 
 
 def test_checkpoint_forward_results_are_unchanged():
@@ -373,7 +375,7 @@ def _compiled_temp_mb(nz, checkpoint, nx=64):
   """
   sim_config = SimulationConfig(
     nx=nx, ny=nx, dx=0.2, dy=0.2, dz=0.005, nz=nz, wavelength=1.0,
-    n2=0.05,  # nonlinear in psi, so the backward pass must store state
+    n2=0.05,  # nonlinear in psi, so the backward pass must store state.
   )
   psi_0 = _beam(sim_config).astype(jnp.complex64)
   r2 = _radius_squared(sim_config)
@@ -399,13 +401,15 @@ def test_checkpoint_bounds_memory():
   the volume were the input, its own gradient would be (nx, ny, nz) and would
   swamp the measurement with an irreducible linear term.
   """
-  small, large = 100, 1600          # 16x more steps
+  small, large = 100, 1600          # 16x more steps.
   without = _compiled_temp_mb(large, False) / _compiled_temp_mb(small, False)
   with_ckpt = _compiled_temp_mb(large, True) / _compiled_temp_mb(small, True)
 
   # Linear growth would be 16x, sqrt growth 4x.
-  assert without > 8.0, f"expected ~linear growth without remat, got {without:.2f}x"
-  assert with_ckpt < 6.0, f"expected ~sqrt growth with remat, got {with_ckpt:.2f}x"
+  assert without > 8.0, (
+    f"expected ~linear growth without remat, got {without:.2f}x")
+  assert with_ckpt < 6.0, (
+    f"expected ~sqrt growth with remat, got {with_ckpt:.2f}x")
   assert with_ckpt < without / 2
 
 
@@ -448,9 +452,9 @@ def test_gradient_wrt_physical_parameters(name, value, x64):
 
   analytic = jax.grad(objective)(value)
   numeric = _directional_finite_difference(objective, value, 1.0, 1e-6)
-  assert jnp.allclose(analytic, numeric, rtol=FD_RTOL, atol=1e-9), (
-    f"{name}: adjoint {analytic} vs finite difference {numeric}"
-  )
+  assert analytic == pytest.approx(
+    numeric, rel=FD_RTOL, abs=1e-9,
+  ), f"{name}: adjoint {analytic} vs finite difference {numeric}"
   assert float(jnp.abs(analytic)) > 0.0
 
 
@@ -462,12 +466,14 @@ def test_build_operators_defaults_match_the_solver():
   for key, value in solver._operators.items():
     if isinstance(value, list):
       for a, b in zip(value, rebuilt[key], strict=True):
-        assert jnp.allclose(a, b)
+        assert a == pytest.approx(b, rel=1e-5, abs=1e-8)
     elif isinstance(value, dict):
       for sub in value:
-        assert jnp.allclose(value[sub], rebuilt[key][sub])
+        assert value[sub] == pytest.approx(
+          rebuilt[key][sub], rel=1e-5, abs=1e-8,
+        )
     else:
-      assert jnp.allclose(value, rebuilt[key])
+      assert value == pytest.approx(rebuilt[key], rel=1e-5, abs=1e-8)
 
 
 def test_build_operators_rejects_unknown_parameters():
@@ -510,8 +516,8 @@ def test_build_operators_matches_rebuilding_the_whole_solver(x64):
   a = jax.grad(via_fresh_solver)(1.0)
   b = jax.grad(via_build_operators)(1.0)
   numeric = _directional_finite_difference(via_fresh_solver, 1.0, 1.0, 1e-6)
-  assert jnp.allclose(a, b, rtol=1e-10)
-  assert jnp.allclose(a, numeric, rtol=FD_RTOL)
+  assert a == pytest.approx(b, rel=1e-10, abs=1e-8)
+  assert a == pytest.approx(numeric, rel=FD_RTOL, abs=1e-8)
 
 
 # --------------------------------------------------------------------------
@@ -544,7 +550,7 @@ def test_donation_is_accepted_and_gives_the_same_answer():
     ]
 
   assert not refused, "XLA refused the donation"
-  assert jnp.allclose(result, reference)
+  assert result == pytest.approx(reference, rel=1e-5, abs=1e-8)
 
 
 def test_donation_destroys_the_input():

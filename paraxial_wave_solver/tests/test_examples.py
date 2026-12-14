@@ -4,7 +4,6 @@ import importlib.util
 import json
 from pathlib import Path
 
-import jax.numpy as jnp
 import numpy as np
 import pytest
 
@@ -33,8 +32,8 @@ def test_clear_diagnostics_compare_the_same_plane(x64, monkeypatch):
   monkeypatch.setattr(example, 'build_config', lambda: sim)
   history, _, _, _ = example.run(0.)
   assert history['overlap'].shape == (sim.nz+1,)
-  assert jnp.allclose(history['overlap'], 1., atol=1e-7)
-  assert jnp.allclose(history['peak_ratio'], 1., atol=1e-6)
+  assert history['overlap'] == pytest.approx(1., rel=1e-5, abs=1e-7)
+  assert history['peak_ratio'] == pytest.approx(1., rel=1e-5, abs=1e-6)
 
 
 def test_tilted_reference_has_paraxial_group_velocity(x64):
@@ -67,8 +66,9 @@ def test_etdrk4_notebook_executes(x64, monkeypatch):
   try:
     for cell in notebook['cells']:
       if cell['cell_type'] == 'code':
-        exec(compile(''.join(cell['source']), 'etdrk4_notebook', 'exec'), namespace)
-    assert np.all(np.abs(namespace['rates']['etdrk4'] - 4) < .2)
+        code = compile(''.join(cell['source']), 'etdrk4_notebook', 'exec')
+        exec(code, namespace)
+    assert namespace['rates']['etdrk4'] == pytest.approx(4, abs=.2)
   finally:
     plt.close('all')
 

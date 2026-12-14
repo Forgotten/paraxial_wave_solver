@@ -1,8 +1,8 @@
 """Compare JAX, SciPy, and native Accelerate on a spectral multiplier chain.
 
 Compile the small benchmark library (not a JAX extension):
-clang -O3 -dynamiclib benchmarks/native/accelerate_fft.c -framework Accelerate \
-  -o /tmp/paraxial_accelerate_fft.dylib
+clang -O3 -dynamiclib benchmarks/native/accelerate_fft.c \
+  -framework Accelerate -o /tmp/paraxial_accelerate_fft.dylib
 """
 
 import argparse
@@ -19,10 +19,14 @@ from scipy import fft
 
 def benchmark(n, precision, library, steps=16, repeats=7):
   if n < 2 or n & (n - 1):
-    raise ValueError("The native experiment requires a power-of-two size >= 2.")
+    raise ValueError(
+      "The native experiment requires a power-of-two size >= 2."
+    )
   dtype = np.complex64 if precision == 32 else np.complex128
   random = np.random.default_rng(4)
-  field = (random.normal(size=(n, n)) + 1j * random.normal(size=(n, n))).astype(dtype)
+  field = (
+    random.normal(size=(n, n)) + 1j * random.normal(size=(n, n))
+  ).astype(dtype)
   multiplier = np.exp(-0.03j * random.random((n, n))).astype(dtype)
   lib = ctypes.CDLL(library)
   lib.make_plan.argtypes = [ctypes.c_int]
@@ -42,15 +46,16 @@ def benchmark(n, precision, library, steps=16, repeats=7):
   with precision_context(precision == 64):
 
     def jax_chain(value, multiplier):
-      return jax.lax.fori_loop(
-        0, steps, lambda _, f: jnp.fft.ifft2(jnp.fft.fft2(f) * multiplier), value
-      )
+      def body(_, f):
+        return jnp.fft.ifft2(jnp.fft.fft2(f) * multiplier)
+      return jax.lax.fori_loop(0, steps, body, value)
 
     f, m = jnp.asarray(field), jnp.asarray(multiplier)
     compiled = jax.jit(jax_chain).lower(f, m).compile()
 
     def native_run():
-      native(plan, field.ctypes.data, multiplier.ctypes.data, output.ctypes.data, steps)
+      native(plan, field.ctypes.data, multiplier.ctypes.data,
+             output.ctypes.data, steps)
       return output
 
     def scipy_run(workers):
@@ -81,7 +86,9 @@ def benchmark(n, precision, library, steps=16, repeats=7):
           durations[name].append(time.perf_counter() - start)
       for name, fn in functions.items():
         out = np.asarray(fn())
-        error = float(np.linalg.norm(out - reference) / np.linalg.norm(reference))
+        error = float(
+          np.linalg.norm(out - reference) / np.linalg.norm(reference)
+        )
         if error > (3e-5 if precision == 32 else 1e-11):
           raise AssertionError((name, n, precision, error))
         rows.append(
@@ -101,7 +108,9 @@ def benchmark(n, precision, library, steps=16, repeats=7):
 
 def main():
   parser = argparse.ArgumentParser(description=__doc__)
-  parser.add_argument("--library", default="/tmp/paraxial_accelerate_fft.dylib")
+  parser.add_argument(
+    "--library", default="/tmp/paraxial_accelerate_fft.dylib"
+  )
   parser.add_argument("--output", default="/tmp/accelerate_fft.json")
   args = parser.parse_args()
   rows = []

@@ -38,7 +38,7 @@ def test_energy_conservation_vacuum():
 
   e_in = jnp.sum(jnp.abs(psi_0)**2)
   e_out = jnp.sum(jnp.abs(psi_final)**2)
-  assert jnp.abs(e_in - e_out) / e_in < 1e-6
+  assert e_out == pytest.approx(e_in, rel=1e-6, abs=0)
 
 
 def test_energy_conservation_finite_difference():
@@ -55,7 +55,7 @@ def test_energy_conservation_finite_difference():
 
   e_in = jnp.sum(jnp.abs(psi_0)**2)
   e_out = jnp.sum(jnp.abs(psi_final)**2)
-  assert jnp.abs(e_in - e_out) / e_in < 1e-5
+  assert e_out == pytest.approx(e_in, rel=1e-5, abs=0)
 
 
 def test_jit_consistency():
@@ -218,7 +218,7 @@ def test_z_grid_uses_exact_dz_spacing():
 
   # Split-step evaluates the medium at step midpoints.
   expected = 2.0 + 0.1 * jnp.arange(10) + 0.05
-  assert jnp.allclose(jnp.array(seen), expected)
+  assert jnp.array(seen) == pytest.approx(expected, rel=1e-5, abs=1e-8)
 
 
 # --------------------------------------------------------------------------
@@ -314,7 +314,8 @@ def test_complex_stretching_runs_and_absorbs():
   psi_final, _ = solver.solve(psi_0, return_history=False)
 
   assert bool(jnp.all(jnp.isfinite(jnp.abs(psi_final))))
-  assert jnp.sum(jnp.abs(psi_final)**2) <= jnp.sum(jnp.abs(psi_0)**2) * (1 + 1e-6)
+  power_in = jnp.sum(jnp.abs(psi_0)**2)
+  assert jnp.sum(jnp.abs(psi_final)**2) <= power_in * (1 + 1e-6)
 
 
 # --------------------------------------------------------------------------
@@ -341,17 +342,17 @@ def test_history_indexing_and_save_every(x64):
 
   psi_final, history = solver.solve(psi_0)
   assert history.shape == (20, 32, 32)
-  assert jnp.allclose(history[0], psi_0)
+  assert history[0] == pytest.approx(psi_0, rel=1e-5, abs=1e-8)
 
   psi_strided, strided = solver.solve(psi_0, save_every=5)
   assert strided.shape == (4, 32, 32)
-  assert jnp.allclose(psi_strided, psi_final)
+  assert psi_strided == pytest.approx(psi_final, rel=1e-5, abs=1e-8)
   # Strided entries must coincide with every fifth full-history entry.
-  assert jnp.allclose(strided, history[::5], atol=1e-12)
+  assert strided == pytest.approx(history[::5], rel=1e-5, abs=1e-12)
 
   psi_none, none_history = solver.solve(psi_0, return_history=False)
   assert none_history is None
-  assert jnp.allclose(psi_none, psi_final)
+  assert psi_none == pytest.approx(psi_final, rel=1e-5, abs=1e-8)
 
 
 def test_save_every_must_divide_nz():
@@ -408,7 +409,7 @@ def test_medium_argument_avoids_recompilation():
   assert solvers._propagate._cache_size() == cache_after_first
 
   # Different media must still give different answers.
-  assert not jnp.allclose(results[0], results[1])
+  assert results[0] != pytest.approx(results[1], rel=1e-5, abs=1e-8)
 
 
 def test_vacuum_default_delta_n_is_zero():
@@ -436,7 +437,7 @@ def test_vacuum_default_delta_n_is_zero():
     lambda z, medium: jnp.zeros((sim_config.nx, sim_config.ny)),
   ).solve(psi_0, return_history=False)
 
-  assert jnp.allclose(psi_default, psi_explicit, atol=1e-6)
+  assert psi_default == pytest.approx(psi_explicit, rel=1e-5, abs=1e-6)
   rel = (jnp.linalg.norm(psi_default - psi_analytical)
          / jnp.linalg.norm(psi_analytical))
   assert rel < 1e-2, f"vacuum propagation off by {rel}"
@@ -456,7 +457,7 @@ def test_propagate_matches_solver():
   wrapped, _ = propagate(
     psi_0, 0.0, sim_config, solver_config, NO_PML, return_history=False
   )
-  assert jnp.allclose(direct, wrapped)
+  assert direct == pytest.approx(wrapped, rel=1e-5, abs=1e-8)
 
 
 # --------------------------------------------------------------------------
@@ -537,7 +538,7 @@ def test_compact_requires_square_cells():
 
 
 def test_unstable_rk4_step_warns():
-  """An RK4 step above the stability limit is flagged, not silently diverged."""
+  """An RK4 step beyond the stability limit is flagged, not left to diverge."""
   sim_config = SimulationConfig(
     nx=64, ny=64, dx=0.1, dy=0.1, dz=0.5, nz=10, wavelength=1.0
   )
@@ -601,7 +602,8 @@ def test_solver_integrates_the_documented_equation(
   )
   solver_config = SolverConfig(
     method='spectral', stepper=stepper,
-    **({'splitting_order': splitting_order} if stepper == 'split_step' else {}),
+    **({'splitting_order': splitting_order}
+       if stepper == 'split_step' else {}),
   )
   pml_config = (PMLConfig(width_x=10, width_y=10, strength=3.0)
                 if with_pml else NO_PML)
@@ -658,7 +660,7 @@ def test_pml_profile_follows_its_polynomial_order(order):
   expected = strength * (depth / layer)**order
 
   # width_y = 0, so the y profile contributes nothing to the sum.
-  assert jnp.allclose(data.sigma[:, 0], expected, atol=1e-6)
+  assert data.sigma[:, 0] == pytest.approx(expected, rel=1e-5, abs=1e-6)
   # And the interior is genuinely untouched.
   interior = (x >= start) & (x <= end)
-  assert float(jnp.max(jnp.abs(data.sigma[interior, 0]))) == 0.0
+  assert data.sigma[interior, 0] == pytest.approx(0, rel=0, abs=0)

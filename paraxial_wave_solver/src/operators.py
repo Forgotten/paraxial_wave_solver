@@ -123,7 +123,9 @@ def laplacian_fd(
     The Laplacian of the input field, same shape as input.
   """
   if order not in STENCILS:
-    raise ValueError(f"Unsupported FD order {order!r}; expected one of {FD_ORDERS}.")
+    raise ValueError(
+      f"Unsupported FD order {order!r}; expected one of {FD_ORDERS}."
+    )
   d2_fn, d1_fn = STENCILS[order]
 
   if pml_params is None:
@@ -144,7 +146,7 @@ def laplacian_fd_9point(
   dy: float,
   pml_params: dict[str, Field] | None = None,
 ) -> Field:
-  """Computes the 2D Laplacian using an isotropic 9-point stencil (compact 3x3).
+  """Computes the 2D Laplacian with an isotropic compact 3x3 stencil.
 
   This stencil includes cross-terms to improve isotropy compared to the
   5-point stencil: L = Dxx + Dyy + (h^2/6) Dxx Dyy, valid for dx == dy.

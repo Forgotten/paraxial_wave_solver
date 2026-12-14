@@ -26,12 +26,12 @@ def test_rejections_outputs_and_nonzero_origin(x64):
     params={'k0': 3.},
   )
   exact = np.exp(3j*.6*(result.z-.3 + np.cos(.3)-np.cos(result.z)))
-  np.testing.assert_allclose(result.history[:, 0, 0], exact, atol=2e-7)
-  np.testing.assert_array_equal(result.z, [.3, .7, 1.1, 2.])
+  assert result.history[:, 0, 0] == pytest.approx(exact, rel=1e-7, abs=2e-7)
+  assert result.z == pytest.approx([.3, .7, 1.1, 2.], rel=0, abs=0)
   assert result.rejected > 0
   assert result.accepted == len(result.step_sizes)
   assert sum(result.step_sizes) == pytest.approx(1.7)
-  np.testing.assert_array_equal(result.field, result.history[-1])
+  assert result.field == pytest.approx(result.history[-1], rel=0, abs=0)
 
 
 @pytest.mark.parametrize('stepper', ['etdrk4', 'rk4', 'magnus4', 'gauss4',
@@ -55,8 +55,10 @@ def test_tolerance_convergence_against_independent_ode(stepper, x64):
   ref = reference_result.y[:, -1]
   errors, counts = [], []
   for tol in (1e-3, 1e-5, 1e-7):
-    result = obj.solve_adaptive(jnp.asarray(initial), medium=jnp.asarray(medium),
-                               config=pws.AdaptiveConfig(rtol=tol, atol=tol*.01))
+    result = obj.solve_adaptive(
+      jnp.asarray(initial), medium=jnp.asarray(medium),
+      config=pws.AdaptiveConfig(rtol=tol, atol=tol*.01),
+    )
     errors.append(np.linalg.norm(np.asarray(result.field).ravel()-ref)
                   / np.linalg.norm(ref))
     counts.append(result.accepted)
@@ -67,9 +69,11 @@ def test_tolerance_convergence_against_independent_ode(stepper, x64):
 
 
 def test_zero_field_and_step_bound(x64):
-  result = solver().solve_adaptive(jnp.zeros((6, 6), dtype=complex), .31,
-                                   medium=.1, config=pws.AdaptiveConfig(max_step=.1))
-  np.testing.assert_array_equal(result.field, 0)
+  result = solver().solve_adaptive(
+    jnp.zeros((6, 6), dtype=complex), .31, medium=.1,
+    config=pws.AdaptiveConfig(max_step=.1),
+  )
+  assert result.field == pytest.approx(0, rel=0, abs=0)
   assert np.all(result.step_sizes <= .1)
   assert result.rejected == 0
   assert result.z[-1] == .31

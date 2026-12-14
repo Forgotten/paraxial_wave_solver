@@ -1,4 +1,7 @@
-"""Tests for the beam diagnostics, against closed-form values where possible."""
+"""Tests for the beam diagnostics.
+
+Closed-form values are used as references wherever they exist.
+"""
 
 import jax
 import jax.numpy as jnp
@@ -67,7 +70,7 @@ def test_rms_radius_of_a_gaussian(grid, x64):
 def test_second_moments_cross_term_vanishes_for_a_circular_beam(grid, x64):
   psi = gaussian_beam(grid, w0=2.0)
   _, _, sigma_xy = diagnostics.second_moments(psi, grid)
-  assert abs(float(sigma_xy)) < 1e-6
+  assert float(sigma_xy) == pytest.approx(0, abs=1e-6)
 
 
 # --------------------------------------------------------------------------
@@ -120,18 +123,24 @@ def test_m_squared_of_laguerre_gaussian_modes(x64):
 # Comparisons against a reference beam
 # --------------------------------------------------------------------------
 
-def test_overlap_is_one_for_identical_fields_and_zero_for_orthogonal(grid, x64):
+def test_overlap_is_one_for_identical_fields_and_zero_for_orthogonal(
+  grid, x64
+):
   fundamental = gaussian_beam(grid, w0=2.0)
   first_order = hermite_gaussian_beam(grid, w0=2.0, n=1, m=0)
   assert float(diagnostics.overlap(fundamental, fundamental)) == pytest.approx(
     1.0, abs=1e-9)
-  assert abs(float(diagnostics.overlap(first_order, fundamental))) < 1e-8
+  assert float(diagnostics.overlap(first_order, fundamental)) == (
+    pytest.approx(0, abs=1e-8)
+  )
 
 
 def test_overlap_ignores_amplitude_and_global_phase(grid, x64):
   psi = gaussian_beam(grid, w0=2.0)
   scaled = 3.7 * jnp.exp(1.3j) * psi
-  assert float(diagnostics.overlap(scaled, psi)) == pytest.approx(1.0, abs=1e-9)
+  assert float(diagnostics.overlap(scaled, psi)) == pytest.approx(
+    1.0, abs=1e-9
+  )
 
 
 def test_strehl_ratio_drops_under_aberration(grid, x64):
@@ -155,7 +164,9 @@ def test_strehl_ratio_drops_under_aberration(grid, x64):
 
 def test_scintillation_index_of_a_uniform_field_is_zero(x64):
   flat = jnp.ones((64, 64), dtype=complex)
-  assert abs(float(diagnostics.scintillation_index(flat))) < 1e-12
+  assert float(diagnostics.scintillation_index(flat)) == pytest.approx(
+    0, abs=1e-12,
+  )
 
 
 def test_scintillation_index_grows_with_speckle(x64):
@@ -205,17 +216,16 @@ def test_observable_fn_records_diagnostics_without_the_field_history(x64):
   psi_final, history = solver.solve(psi_0, observable_fn=observable)
   psi_reference, fields = solver.solve(psi_0)
 
-  assert jnp.allclose(psi_final, psi_reference)
+  assert psi_final == pytest.approx(psi_reference, rel=1e-5, abs=1e-8)
   assert isinstance(history, dict)
   assert history['power'].shape == (grid.nz,)
   assert history['m2_x'].shape == (grid.nz,)
   # Index 0 is the initial plane, matching the field history's convention.
   assert float(history['power'][0]) == pytest.approx(
     float(diagnostics.total_power(psi_0, grid)), rel=1e-6)
-  assert jnp.allclose(
-    history['width_x'],
+  assert history['width_x'] == pytest.approx(
     jax.vmap(lambda f: diagnostics.beam_width(f, grid)[0])(fields),
-    rtol=1e-5,
+    rel=1e-5, abs=1e-8,
   )
 
 
@@ -239,7 +249,7 @@ def test_observable_fn_receives_the_plane_z(x64):
   psi_0 = gaussian_beam(grid, w0=2.0)
   solver = ParaxialWaveSolver(grid, SPLIT, NO_PML)
   _, zs = solver.solve(psi_0, z_0=3.0, observable_fn=lambda psi, z: z)
-  assert jnp.allclose(zs, 3.0 + 0.1 * jnp.arange(5))
+  assert zs == pytest.approx(3.0 + 0.1 * jnp.arange(5), rel=1e-5, abs=1e-8)
 
 
 def test_diagnostics_are_jittable_and_vmappable(x64):
@@ -266,7 +276,7 @@ def test_scintillation_index_mask_restricts_the_average(x64):
   grid = SimulationConfig(
     nx=128, ny=128, dx=0.05, dy=0.05, dz=0.1, nz=4, wavelength=1.0
   )
-  psi = gaussian_beam(grid, w0=1.0)          # fills a small part of the grid
+  psi = gaussian_beam(grid, w0=1.0)          # fills a small part of the grid.
   illuminated = jnp.abs(psi)**2 > 0.01 * jnp.max(jnp.abs(psi)**2)
 
   whole_grid = float(diagnostics.scintillation_index(psi))
@@ -277,9 +287,9 @@ def test_scintillation_index_mask_restricts_the_average(x64):
   )
   # A mask covering everything must reproduce the unmasked value.
   everywhere = jnp.ones_like(illuminated)
-  assert diagnostics.scintillation_index(psi, mask=everywhere) == pytest.approx(
-    whole_grid, rel=1e-9
-  )
+  assert diagnostics.scintillation_index(
+    psi, mask=everywhere
+  ) == pytest.approx(whole_grid, rel=1e-9)
 
 
 # --------------------------------------------------------------------------
@@ -309,7 +319,9 @@ def test_long_exposure_intensity_is_the_mean_of_the_intensities(x64):
   mean = diagnostics.long_exposure_intensity(fields)
 
   assert mean.shape == (32, 32)
-  assert jnp.allclose(mean, jnp.mean(jnp.abs(fields)**2, axis=0), atol=1e-14)
+  assert mean == pytest.approx(
+    jnp.mean(jnp.abs(fields)**2, axis=0), rel=1e-5, abs=1e-14,
+  )
 
 
 def test_beam_wander_recovers_a_known_displacement(x64):
@@ -368,7 +380,7 @@ def test_mutual_coherence_of_a_deterministic_ensemble_is_one(x64):
 
   mu = diagnostics.mutual_coherence(fields)
 
-  assert jnp.allclose(mu, 1.0, atol=1e-10)
+  assert mu == pytest.approx(1.0, rel=1e-5, abs=1e-10)
   assert jnp.isinf(diagnostics.coherence_radius(fields, grid))
 
 

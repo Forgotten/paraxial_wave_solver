@@ -29,7 +29,7 @@ def test_random_medium_shape_and_strength():
   )
   assert delta_n.shape == (sim_config.nx, sim_config.ny, sim_config.nz)
   assert jnp.isrealobj(delta_n)
-  assert jnp.isclose(jnp.std(delta_n), 1e-3, rtol=1e-5)
+  assert jnp.std(delta_n) == pytest.approx(1e-3, rel=1e-5, abs=1e-8)
 
 
 def test_random_medium_is_reproducible():
@@ -38,8 +38,8 @@ def test_random_medium_is_reproducible():
   first = random_medium(sim_config, key=jax.random.PRNGKey(7), **kwargs)
   second = random_medium(sim_config, key=jax.random.PRNGKey(7), **kwargs)
   other = random_medium(sim_config, key=jax.random.PRNGKey(8), **kwargs)
-  assert jnp.allclose(first, second)
-  assert not jnp.allclose(first, other)
+  assert first == pytest.approx(second, rel=1e-5, abs=1e-8)
+  assert first != pytest.approx(other, rel=1e-5, abs=1e-8)
 
 
 @pytest.mark.parametrize("correlation_length", [0.3, 0.4, 0.6])
@@ -96,7 +96,7 @@ def test_phase_screen_shape_and_strength(x64):
   )
   assert screen.shape == (sim_config.nx, sim_config.ny)
   assert jnp.isrealobj(screen)
-  assert jnp.isclose(jnp.std(screen), 1e-3, rtol=1e-5)
+  assert jnp.std(screen) == pytest.approx(1e-3, rel=1e-5, abs=1e-8)
 
 
 def test_phase_screen_is_reproducible_and_key_dependent(x64):
@@ -105,13 +105,12 @@ def test_phase_screen_is_reproducible_and_key_dependent(x64):
   a = phase_screen(jax.random.PRNGKey(3), **kwargs)
   b = phase_screen(jax.random.PRNGKey(3), **kwargs)
   c = phase_screen(jax.random.PRNGKey(4), **kwargs)
-  assert jnp.allclose(a, b)
-  assert not jnp.allclose(a, c)
+  assert a == pytest.approx(b, rel=1e-5, abs=1e-8)
+  assert a != pytest.approx(c, rel=1e-5, abs=1e-8)
   # fold_in is the intended way to get a screen per propagation step.
   base = jax.random.PRNGKey(5)
-  assert not jnp.allclose(
-    phase_screen(jax.random.fold_in(base, 0), **kwargs),
-    phase_screen(jax.random.fold_in(base, 1), **kwargs),
+  assert phase_screen(jax.random.fold_in(base, 0), **kwargs) != pytest.approx(
+    phase_screen(jax.random.fold_in(base, 1), **kwargs), rel=1e-5, abs=1e-8,
   )
 
 
@@ -144,7 +143,9 @@ def test_phase_screen_matches_volume_transverse_statistics(x64):
       jnp.mean(field * jnp.roll(field, 1, axis=axis)) / jnp.mean(field**2)
     )
 
-  assert jnp.isclose(jnp.std(screens), jnp.std(volume), rtol=0.05)
+  assert jnp.std(screens) == pytest.approx(
+    jnp.std(volume), rel=0.05, abs=1e-8,
+  )
   assert lag_one(screens, 0) == pytest.approx(lag_one(volume, 0), abs=0.02)
   assert lag_one(screens, 1) == pytest.approx(lag_one(volume, 1), abs=0.02)
 
@@ -181,11 +182,11 @@ def test_phase_screens_are_uncorrelated_along_z(x64):
     )
 
   assert longitudinal_lag_one(volume) > 0.5
-  assert abs(longitudinal_lag_one(screens)) < 0.05
+  assert longitudinal_lag_one(screens) == pytest.approx(0, abs=0.05)
 
 
 def test_streaming_screens_propagate_and_differentiate(x64):
-  """A run whose medium is a key, not a volume, still solves and differentiates."""
+  """A medium given as a key, not a volume, still solves and differentiates."""
   sim_config = _config(nx=64, ny=64, nz=20)
   solver_config = SolverConfig(method='spectral', stepper='split_step')
 

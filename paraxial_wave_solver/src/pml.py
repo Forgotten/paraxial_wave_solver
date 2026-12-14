@@ -83,7 +83,9 @@ def _sigma_1d(
     return zeros, zeros
 
   # Distance into the PML, measured from the interior boundary.
-  d = jnp.maximum(jnp.maximum(0.0, start - coord), jnp.maximum(0.0, coord - end))
+  d = jnp.maximum(
+    jnp.maximum(0.0, start - coord), jnp.maximum(0.0, coord - end)
+  )
   l_pml = width_idx * d_step
   d_norm = d / l_pml
 

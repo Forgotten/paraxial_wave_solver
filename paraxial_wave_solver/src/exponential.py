@@ -74,7 +74,8 @@ def make_etdrk4_kernel(
   used. With spectral_state=True the input and output are Fourier coefficients.
   Smooth range dependence is required for fourth-order convergence.
   """
-  def step(psi: Field, z: Any, operators: dict[str, Any], medium: Any) -> Field:
+  def step(psi: Field, z: Any, operators: dict[str, Any],
+           medium: Any) -> Field:
     h, k0 = operators['dz'], operators['k0']
     coefficients = operators['etd']
 

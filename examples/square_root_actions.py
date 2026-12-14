@@ -1,4 +1,4 @@
-"""Refine Hermitian square-root actions against a dense eigenvalue reference."""
+"""Refine Hermitian square-root actions against a dense eigen reference."""
 
 import jax.numpy as jnp
 import numpy as np
@@ -23,7 +23,8 @@ def main():
   exact = (vectors*np.sqrt(values+0j))@vectors.conj().T@initial.ravel()
 
   def matvec(field):
-    return jnp.fft.ifft2(jnp.asarray(symbol)*jnp.fft.fft2(field))+potential*field
+    diffraction = jnp.fft.ifft2(jnp.asarray(symbol)*jnp.fft.fft2(field))
+    return diffraction + potential*field
 
   errors = []
   for dimension in (4, 8, 16, 36):

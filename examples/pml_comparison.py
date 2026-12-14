@@ -76,7 +76,8 @@ def get_tilted_gaussian_analytical(
   return psi
 
 def run_pml_test():
-  """Runs a test comparing standard absorbing FD vs complex coordinate stretching FD."""
+  """Compares the absorbing-layer FD solver with complex coordinate stretching.
+  """
 
   # Configuration to hit the boundary.
   sim_config = pws.SimulationConfig(
@@ -151,8 +152,9 @@ def run_pml_test():
   err_std_field = jnp.abs(psi_final_std - psi_analytical) * mask
   err_ccs_field = jnp.abs(psi_final_ccs - psi_analytical) * mask
 
-  l2_err_std = jnp.linalg.norm(err_std_field) / jnp.linalg.norm(psi_analytical * mask)
-  l2_err_ccs = jnp.linalg.norm(err_ccs_field) / jnp.linalg.norm(psi_analytical * mask)
+  reference_norm = jnp.linalg.norm(psi_analytical * mask)
+  l2_err_std = jnp.linalg.norm(err_std_field) / reference_norm
+  l2_err_ccs = jnp.linalg.norm(err_ccs_field) / reference_norm
 
   print(f"Standard Absorbing L2 Error (Inner): {l2_err_std:.2e}")
   print(f"Complex Stretching L2 Error (Inner): {l2_err_ccs:.2e}")

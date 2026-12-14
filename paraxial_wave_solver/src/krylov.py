@@ -34,7 +34,8 @@ def hermitian_function_action(
   """Approximates f(H) field for Hermitian H; the caller owns that assumption.
 
   Two orthogonalization passes suppress loss of orthogonality. Storage is
-  O(krylov_dim * field.size). The projected eigenproblem costs O(krylov_dim**3).
+  O(krylov_dim * field.size). The projected eigenproblem costs
+  O(krylov_dim**3).
   The function and operator must be JAX-compatible. JIT and vmap are supported;
   derivatives at breakdown, repeated Ritz values, and zero eigenvalues are
   not supported. Use the differentiable Padé solver for inverse problems.
@@ -66,7 +67,9 @@ def hermitian_function_action(
     active = residual > 20*eps*jnp.maximum(original_norm, tiny)
     h = h.at[:, j].set(coefficients+correction)
     h = h.at[j+1, j].set(jnp.where(active, residual, 0.))
-    q = q.at[j+1].set(jnp.where(active, value/jnp.where(active, residual, 1.), 0.))
+    q = q.at[j + 1].set(
+      jnp.where(active, value / jnp.where(active, residual, 1.0), 0.0)
+    )
     return q, h
 
   basis, hessenberg = jax.lax.fori_loop(0, m, column, (basis, hessenberg))
@@ -95,7 +98,9 @@ def square_root_action(
   matvec: Callable[[Field], Field], field: Field, *, krylov_dim: int = 32,
   rtol: float = 1e-6,
 ) -> KrylovResult:
-  """Principal sqrt(H) field; negative eigenvalues take the positive-imaginary root.
+  """Principal sqrt(H) field.
+
+  Negative eigenvalues take the positive-imaginary root.
 
   For sqrt(-Laplacian), supply the negative discrete Laplacian as matvec.
   This action is distinct from the carrier-removed Helmholtz propagator.
@@ -105,7 +110,9 @@ def square_root_action(
 
 
 def make_lanczos_kernel(config, laplacian, delta_n_fn):
-  """Midpoint-frozen full-index one-way root, with outgoing evanescent decay."""
+  """Midpoint-frozen full-index one-way root with outgoing evanescent decay.
+  """
+
   def step(psi, z, operators, medium):
     h, k0, n0 = operators['dz'], operators['k0'], operators['n0']
     index = 0. if delta_n_fn is None else delta_n_fn(z+h/2, medium)

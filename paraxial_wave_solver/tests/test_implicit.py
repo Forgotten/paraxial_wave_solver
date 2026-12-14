@@ -10,7 +10,10 @@ from scipy.linalg import expm
 
 from paraxial_wave_solver import PMLConfig, SimulationConfig, SolverConfig
 from paraxial_wave_solver.src.linear_solvers import solve_linear_system
-from paraxial_wave_solver.src.rational import pade_coefficients, pade_multiplier
+from paraxial_wave_solver.src.rational import (
+  pade_coefficients,
+  pade_multiplier,
+)
 from paraxial_wave_solver.src.solvers import ParaxialWaveSolver
 
 NO_PML = PMLConfig(0, 0, 0.0)
@@ -36,7 +39,9 @@ def test_linear_solve_residual_and_failure(x64):
   rhs = jnp.array([1 + 2j, -0.3j])
   result = solve_linear_system(lambda x: matrix @ x, rhs, rtol=1e-11)
   assert result.converged
-  np.testing.assert_allclose(result.solution, np.linalg.solve(matrix, rhs), atol=1e-10)
+  assert result.solution == pytest.approx(
+    np.linalg.solve(matrix, rhs), rel=1e-7, abs=1e-10,
+  )
   failed = solve_linear_system(lambda x: matrix @ x, rhs,
                                rtol=1e-12, restart=1, maxiter=1)
   assert not failed.converged
@@ -58,8 +63,9 @@ def test_cn_second_order_against_dense_exponential(x64):
     )
     out, _ = solver.solve(psi, medium=jnp.asarray(index), return_history=False)
     errors.append(np.linalg.norm(np.asarray(out).ravel() - exact))
-    assert float(jnp.linalg.norm(out)) == pytest.approx(float(jnp.linalg.norm(psi)),
-                                                      rel=1e-10)
+    assert float(jnp.linalg.norm(out)) == pytest.approx(
+      float(jnp.linalg.norm(psi)), rel=1e-10
+    )
   assert np.all(np.array(errors[:-1]) / errors[1:] > 3.9)
 
 
@@ -79,7 +85,7 @@ def test_cn_fd_plane_wave(order, x64):
   )
   out, _ = solver.solve(psi, return_history=False)
   a = 1j * sim.dz * eigenvalue / (4 * sim.k)
-  np.testing.assert_allclose(out, psi * ((1+a)/(1-a))**sim.nz, atol=1e-10)
+  assert out == pytest.approx(psi * ((1+a)/(1-a))**sim.nz, rel=1e-7, abs=1e-10)
 
 
 def test_pade_degree_convergence_against_dense_root(x64):
@@ -91,8 +97,9 @@ def test_pade_degree_convergence_against_dense_root(x64):
   errors = []
   for degree in (2, 4, 6):
     solver = ParaxialWaveSolver(
-      sim, SolverConfig(method='spectral', stepper='pade', propagator='helmholtz',
-                        pade_order=degree, linear_rtol=1e-11),
+      sim, SolverConfig(method='spectral', stepper='pade',
+                        propagator='helmholtz', pade_order=degree,
+                        linear_rtol=1e-11),
       NO_PML, lambda z, m: m,
     )
     out, _ = solver.solve(psi, medium=jnp.asarray(index), return_history=False)
@@ -109,15 +116,16 @@ def test_pade_outgoing_branch_and_scalar_error(x64):
   actual = pade_multiplier(eigenvalues, num, den, np.pi / 6)
   exact = jnp.exp(0.1j * (jnp.sqrt(eigenvalues.astype(complex)) - 1))
   assert jnp.all(jnp.abs(actual[:3]) < 1)
-  assert jnp.max(jnp.abs(actual[:3] - exact[:3])) < 0.01
-  assert jnp.max(jnp.abs(actual[3:] - exact[3:])) < 1e-6
+  assert actual[:3] == pytest.approx(exact[:3], rel=0, abs=0.01)
+  assert actual[3:] == pytest.approx(exact[3:], rel=0, abs=1e-6)
 
 
 @pytest.mark.parametrize('stepper', ['crank_nicolson', 'pade'])
 def test_implicit_gradients_history_and_batching(stepper, x64):
   sim, _, index, psi = _problem(nz=2)
+  propagator = 'helmholtz' if stepper == 'pade' else 'paraxial'
   config = SolverConfig(method='spectral', stepper=stepper, linear_rtol=1e-11,
-                        propagator='helmholtz' if stepper == 'pade' else 'paraxial')
+                        propagator=propagator)
   solver = ParaxialWaveSolver(sim, config, NO_PML, lambda z, m: m * (1 + z))
   index = jnp.asarray(index)
 
@@ -129,23 +137,30 @@ def test_implicit_gradients_history_and_batching(stepper, x64):
 
   a, eps = 1.1, 1e-5
   numeric = (objective(a+eps) - objective(a-eps)) / (2*eps)
-  assert float(jax.grad(objective)(a)) == pytest.approx(float(numeric), rel=1e-5)
+  assert float(jax.grad(objective)(a)) == pytest.approx(
+    float(numeric), rel=1e-5
+  )
   batched = jax.vmap(objective)(jnp.array([1.0, 1.1]))
-  np.testing.assert_allclose(batched, [objective(1.0), objective(1.1)], atol=1e-10)
+  assert batched == pytest.approx(
+    [objective(1.0), objective(1.1)], rel=1e-7, abs=1e-10,
+  )
 
 
 @pytest.mark.parametrize('stepper', ['crank_nicolson', 'pade'])
 def test_implicit_rejects_kerr(stepper, x64):
   sim, _, _, _ = _problem()
+  propagator = 'helmholtz' if stepper == 'pade' else 'paraxial'
   config = SolverConfig(method='spectral', stepper=stepper,
-                        propagator='helmholtz' if stepper == 'pade' else 'paraxial')
+                        propagator=propagator)
   with pytest.raises(ValueError, match='n2=0'):
     ParaxialWaveSolver(dataclasses.replace(sim, n2=0.1), config, NO_PML)
 
 
 def test_pade_restrictions(x64):
   sim, _, _, psi = _problem()
-  config = SolverConfig(method='spectral', stepper='pade', propagator='helmholtz')
+  config = SolverConfig(
+    method='spectral', stepper='pade', propagator='helmholtz'
+  )
   with pytest.raises(ValueError, match='no PML'):
     ParaxialWaveSolver(sim, config, PMLConfig(1, 1, 1.0))
   solver = ParaxialWaveSolver(sim, config, NO_PML, lambda z, m: 0.01j)
@@ -164,10 +179,12 @@ def test_cn_absorber_matches_dense_cayley_step(x64):
                + np.diag((1j*sim.k0*(index+0.02j)
                           - np.asarray(solver.pml_profile)).ravel()))
   identity = np.eye(psi.size)
-  exact = np.linalg.solve(identity-sim.dz/2*generator,
-                          (identity+sim.dz/2*generator) @ np.asarray(psi).ravel())
+  exact = np.linalg.solve(
+    identity - sim.dz / 2 * generator,
+    (identity + sim.dz / 2 * generator) @ np.asarray(psi).ravel(),
+  )
   out, _ = solver.solve(psi, medium=jnp.asarray(index), return_history=False)
-  np.testing.assert_allclose(np.asarray(out).ravel(), exact, atol=1e-9)
+  assert np.asarray(out).ravel() == pytest.approx(exact, rel=1e-7, abs=1e-9)
   assert jnp.linalg.norm(out) < jnp.linalg.norm(psi)
 
 
@@ -180,7 +197,9 @@ def test_pade_fd_constant_mode_uses_full_index(x64):
     NO_PML, lambda z, m: 0.1,
   )
   out, _ = solver.solve(psi, return_history=False)
-  np.testing.assert_allclose(out, psi*np.exp(1j*sim.k0*0.1*sim.lz), atol=1e-7)
+  assert out == pytest.approx(
+    psi*np.exp(1j*sim.k0*0.1*sim.lz), rel=1e-7, abs=1e-7,
+  )
 
 
 @pytest.mark.parametrize('kwargs', [
@@ -224,8 +243,8 @@ def test_pade_propagates_an_evanescent_mode(x64):
   spacing = 2*np.pi/(n*q)
   sim = SimulationConfig(n, n, spacing, spacing, 0.1, 1, 2*np.pi)
   solver = ParaxialWaveSolver(
-    sim, SolverConfig(method='spectral', stepper='pade', propagator='helmholtz',
-                      pade_order=6), NO_PML,
+    sim, SolverConfig(method='spectral', stepper='pade',
+                      propagator='helmholtz', pade_order=6), NO_PML,
   )
   psi = jnp.exp(2j*jnp.pi*jnp.arange(n)[:, None]/n)*jnp.ones((1, n))
   out, _ = solver.solve(psi, return_history=False)
@@ -239,7 +258,8 @@ def test_pade_propagates_an_evanescent_mode(x64):
 def test_underflowed_pade_coefficients_are_rejected(x64):
   sim = SimulationConfig(4, 4, 1., 1., 10000., 1, 2*np.pi)
   solver = ParaxialWaveSolver(
-    sim, SolverConfig(method='spectral', stepper='pade', propagator='helmholtz'),
+    sim,
+    SolverConfig(method='spectral', stepper='pade', propagator='helmholtz'),
     NO_PML,
   )
   out, _ = solver.solve(jnp.ones((4, 4), dtype=complex), return_history=False)

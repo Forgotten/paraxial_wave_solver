@@ -23,7 +23,8 @@ def make_implicit_kernel(
   restricted to periodic, real-index media without an absorber. Its rational
   error is independent of the second-order midpoint error for z variation.
   """
-  def step(psi: Field, z: Any, operators: dict[str, Any], medium: Any) -> Field:
+  def step(psi: Field, z: Any, operators: dict[str, Any],
+           medium: Any) -> Field:
     h, k0, n0 = operators['dz'], operators['k0'], operators['n0']
     k = k0 * n0
     index = (0.0 if delta_n_fn is None

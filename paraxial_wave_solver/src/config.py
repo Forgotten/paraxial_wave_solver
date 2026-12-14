@@ -33,14 +33,16 @@ Under complex coordinate stretching L_perp becomes
 and the sigma term above is dropped, since the absorption then lives in the
 operator instead.
 
-With `propagator='wide_angle'`, homogeneous diffraction uses the exact one-way
-root 1j*(sqrt(k**2 + lap_perp) - k). Heterogeneous refraction remains a separate
-local term. Negative eigenvalues of the root's argument give evanescent decay.
+With `propagator='wide_angle'`, homogeneous diffraction uses the exact
+one-way root 1j*(sqrt(k**2 + lap_perp) - k). Heterogeneous refraction remains
+a separate local term. Negative eigenvalues of the root's argument give
+evanescent decay.
 
 The experimental `stepper='pade', propagator='helmholtz'` instead approximates
 exp(1j*h*(sqrt(H)-k)), H = L_perp + k0**2*(n0+delta_n)**2, with a real index
 frozen at each midpoint. It requires float64, n2=0, and no absorber. This
-full-index one-way model differs from both the paraxial model and sqrt(-L_perp).
+full-index one-way model differs from both the paraxial model and
+sqrt(-L_perp).
 
 Conventions
 -----------
@@ -162,7 +164,9 @@ class PMLConfig:
           f"{name} must be a non-negative integer, got {value!r}."
         )
     if self.strength < 0:
-      raise ValueError(f"strength must be non-negative, got {self.strength!r}.")
+      raise ValueError(
+        f"strength must be non-negative, got {self.strength!r}."
+      )
     if not isinstance(self.order, int) or self.order < 0:
       raise ValueError(
         f"order must be a non-negative integer, got {self.order!r}."
@@ -222,13 +226,15 @@ class SolverConfig:
     pade_rotation: Branch rotation in radians, between zero and pi. Accuracy
                    depends on this value and the discrete operator spectrum.
     krylov_dim: Maximum dimension of the reorthogonalized Lanczos space.
-    krylov_rtol: Relative nested-space indicator tolerance (not an error bound).
+    krylov_rtol: Relative nested-space indicator tolerance (not an error
+                 bound).
     exponential_backend: 'adaptive_taylor' selects degree/scaling by cost;
                          'fixed_taylor' retains 24 terms at norm <= 1.
     exponential_rtol: Taylor-tail budget for adaptive Magnus actions, not a
                       guaranteed final relative propagation error.
     exponential_max_substeps: Maximum scaled Taylor substeps per Magnus
-                              exponential action; insufficient capacity returns NaNs.
+                              exponential action; insufficient capacity
+                              returns NaNs.
     linear_rtol: Required relative residual for implicit solves.
     linear_maxiter: Maximum GMRES restart cycles.
     linear_restart: Krylov dimension per cycle.
@@ -250,7 +256,9 @@ class SolverConfig:
   pade_rotation: float = math.pi / 6
   krylov_dim: int = 32
   krylov_rtol: float = 1e-6
-  exponential_backend: Literal['adaptive_taylor', 'fixed_taylor'] = 'adaptive_taylor'
+  exponential_backend: Literal['adaptive_taylor', 'fixed_taylor'] = (
+    'adaptive_taylor'
+  )
   exponential_rtol: float = 1e-12
   exponential_max_substeps: int = 256
   linear_rtol: float = 1e-6
@@ -266,7 +274,8 @@ class SolverConfig:
         "or 'spectral'."
       )
     if self.stepper not in ('rk4', 'split_step', 'crank_nicolson', 'pade',
-                            'etdrk4', 'magnus4', 'lanczos', 'gauss4', 'radau5'):
+                            'etdrk4', 'magnus4', 'lanczos', 'gauss4',
+                            'radau5'):
       raise ValueError(
         f"Unsupported stepper {self.stepper!r}; expected 'rk4' or "
         "'split_step', 'crank_nicolson', 'pade', 'etdrk4', 'magnus4', "
@@ -305,14 +314,19 @@ class SolverConfig:
         "wide_angle requires splitting_order=2: negative Yoshida steps "
         "amplify evanescent modes."
       )
-    if (self.stepper in ('pade', 'lanczos')) != (self.propagator == 'helmholtz'):
-      raise ValueError("Helmholtz propagation requires stepper='pade' or 'lanczos'.")
+    full_index = self.stepper in ('pade', 'lanczos')
+    if full_index != (self.propagator == 'helmholtz'):
+      raise ValueError(
+        "Helmholtz propagation requires stepper='pade' or 'lanczos'."
+      )
     if not isinstance(self.pade_order, int) or not 1 <= self.pade_order <= 6:
       raise ValueError("pade_order must be an integer between one and six.")
     if not 0 < self.pade_rotation < math.pi:
       raise ValueError("pade_rotation must lie strictly between zero and pi.")
     if self.stage_preconditioner not in ('diffraction', 'mean_medium'):
-      raise ValueError('stage_preconditioner must be diffraction or mean_medium.')
+      raise ValueError(
+        'stage_preconditioner must be diffraction or mean_medium.'
+      )
     if not isinstance(self.linear_warm_start, bool):
       raise ValueError('linear_warm_start must be a boolean.')
     if not 0 < self.linear_rtol < 1:
@@ -323,8 +337,8 @@ class SolverConfig:
       raise ValueError('exponential_rtol must lie between zero and one.')
     if not 0 < self.krylov_rtol < 1:
       raise ValueError('krylov_rtol must lie between zero and one.')
-    for name in ('linear_maxiter', 'linear_restart', 'exponential_max_substeps',
-                 'krylov_dim'):
+    for name in ('linear_maxiter', 'linear_restart',
+                 'exponential_max_substeps', 'krylov_dim'):
       if not isinstance(getattr(self, name), int) or getattr(self, name) < 1:
         raise ValueError(f"{name} must be a positive integer.")
     if self.stepper != 'split_step':

@@ -1,4 +1,7 @@
-"""Differentiable sampled-medium interpolation and explicit interface marches."""
+"""Differentiable sampled-medium interpolation and interface marches.
+
+Interfaces between media are marched explicitly.
+"""
 
 from typing import NamedTuple
 
@@ -10,7 +13,11 @@ from .config import Field
 
 
 class SampledMedium(NamedTuple):
-  """JAX pytree of physical coordinates and ascending local polynomial powers."""
+  """JAX pytree of physical coordinates and local polynomial powers.
+
+  The powers are stored in ascending order.
+  """
+
   z: Field
   coefficients: Field
 
@@ -31,7 +38,9 @@ def make_sampled_medium(z, values, kind='cubic') -> SampledMedium:
   if (coordinates.ndim != 1 or len(coordinates) < minimum
       or np.iscomplexobj(coordinates) or not np.all(np.isfinite(coordinates))
       or np.any(np.diff(coordinates) <= 0)):
-    raise ValueError(f'z requires at least {minimum} increasing finite real knots.')
+    raise ValueError(
+      f'z requires at least {minimum} increasing finite real knots.'
+    )
   knots = jnp.asarray(coordinates, dtype=jnp.result_type(coordinates, 1.))
   values = jnp.asarray(values)
   if values.ndim < 1 or values.shape[0] != len(coordinates):
@@ -76,7 +85,9 @@ def sample_medium(z, medium: SampledMedium):
   return jnp.where((z >= medium.z[0]) & (z <= medium.z[-1]), value, jnp.nan)
 
 
-def solve_segments(solver, psi_0, boundaries, media, *, config=None, params=None):
+def solve_segments(
+  solver, psi_0, boundaries, media, *, config=None, params=None
+):
   """Adaptive march with a separate medium on each closed range interval.
 
   The callback receives media[i] throughout [boundaries[i], boundaries[i+1]],
@@ -88,10 +99,13 @@ def solve_segments(solver, psi_0, boundaries, media, *, config=None, params=None
   points = np.asarray(boundaries, dtype=float)
   if (points.ndim != 1 or points.size < 2 or not np.all(np.isfinite(points))
       or np.any(np.diff(points) <= 0) or len(media) != len(points)-1):
-    raise ValueError('Require increasing boundaries and one medium per interval.')
+    raise ValueError(
+      'Require increasing boundaries and one medium per interval.'
+    )
   if solver.solver_config.splitting_order == 4:
     raise ValueError('Segmented marching excludes negative Yoshida substeps.')
-  field, fields, steps, accepted, rejected = psi_0, [jnp.asarray(psi_0)], [], 0, 0
+  field, fields = psi_0, [jnp.asarray(psi_0)]
+  steps, accepted, rejected = [], 0, 0
   for left, right, medium in zip(points[:-1], points[1:], media, strict=True):
     result = solver.solve_adaptive(field, float(right), z_0=float(left),
                                    medium=medium, config=config, params=params)
@@ -100,5 +114,6 @@ def solve_segments(solver, psi_0, boundaries, media, *, config=None, params=None
     steps.append(result.step_sizes)
     accepted += result.accepted
     rejected += result.rejected
-  return AdaptiveResult(field, points, jnp.stack(fields), np.concatenate(steps),
-                        accepted, rejected)
+  return AdaptiveResult(
+    field, points, jnp.stack(fields), np.concatenate(steps), accepted, rejected
+  )

@@ -38,7 +38,7 @@ def fresnel_integral_diffraction(
   # Fresnel number coordinates
   # The integral limits are related to sqrt(2 / (lambda * z)) * (x +/- w/2)
   # lambda = 2*pi / k
-  # alpha = sqrt(k / (pi * z))
+  # alpha = sqrt(k / (pi * z)).
 
   alpha = jnp.sqrt(k / (jnp.pi * z))
 
@@ -46,11 +46,11 @@ def fresnel_integral_diffraction(
   xi2 = alpha * (u - w/2)
 
   # Fresnel integrals C(x) and S(x)
-  # Note: scipy.special.fresnel returns (S, C)
+  # Note: scipy.special.fresnel returns (S, C).
   s1, c1 = fresnel(xi1)
   s2, c2 = fresnel(xi2)
 
-  # C = c1 - c2, S = s1 - s2
+  # C = c1 - c2, S = s1 - s2.
   C = c1 - c2
   S = s1 - s2
 
@@ -58,7 +58,7 @@ def fresnel_integral_diffraction(
   # Standard result:
   # U(x) = exp(ikz) * (1/sqrt(2i)) * [ (C(xi1)-C(xi2)) + i(S(xi1)-S(xi2)) ]
   # 1/sqrt(2i) = 1/sqrt(2 * exp(i pi/2)) = 1 / (sqrt(2) * exp(i pi/4))
-  # = exp(-i pi/4) / sqrt(2) = (1 - i) / 2
+  # = exp(-i pi/4) / sqrt(2) = (1 - i) / 2.
 
   factor = (1 - 1j) / 2.0
   field = jnp.exp(1j * k * z) * factor * (C + 1j * S)
@@ -78,11 +78,11 @@ def get_square_aperture_analytical(
   of standard deviation smooth_sigma (mollified).
   """
 
-  # Grid
+  # Grid.
   x = jnp.arange(sim_config.nx) * sim_config.dx
   y = jnp.arange(sim_config.ny) * sim_config.dy
 
-  # Center coordinates
+  # Center coordinates.
   x0 = sim_config.lx / 2.0
   y0 = sim_config.ly / 2.0
 
@@ -101,13 +101,13 @@ def get_square_aperture_analytical(
       mask_y = smoothed_box(dy, width, smooth_sigma)
       return jnp.outer(mask_x, mask_y).astype(complex)
     else:
-      # Top hat
+      # Top hat.
       mask_x = jnp.abs(dx) <= width / 2.0
       mask_y = jnp.abs(dy) <= width / 2.0
       return jnp.outer(mask_x, mask_y).astype(complex)
 
   # 1D diffraction patterns (Hard Aperture)
-  # Redefine helper to NOT include exp(ikz)
+  # Redefine helper to NOT include exp(ikz).
   def fresnel_envelope(u, w, z, k):
     alpha = jnp.sqrt(k / (jnp.pi * z))
     xi1 = alpha * (u + w/2)
@@ -128,13 +128,15 @@ def get_square_aperture_analytical(
 
     # Construct kernel on the grid.
     x_kernel = jnp.arange(sim_config.nx) * sim_config.dx
-    # Wrap coordinates: [0, 1, ..., L/2, -L/2, ..., -1]
-    x_kernel = jnp.where(x_kernel > sim_config.lx/2, x_kernel - sim_config.lx, x_kernel)
+    # Wrap coordinates: [0, 1, ..., L/2, -L/2, ..., -1].
+    x_kernel = jnp.where(
+      x_kernel > sim_config.lx / 2, x_kernel - sim_config.lx, x_kernel
+    )
 
     kernel = jnp.exp(-x_kernel**2 / (2 * smooth_sigma**2))
-    kernel = kernel / jnp.sum(kernel) # Normalize
+    kernel = kernel / jnp.sum(kernel) # Normalize.
 
-    # FFT Convolution
+    # FFT Convolution.
     Ux = jnp.fft.ifft(jnp.fft.fft(Ux) * jnp.fft.fft(kernel))
     Uy = jnp.fft.ifft(jnp.fft.fft(Uy) * jnp.fft.fft(kernel))
 
@@ -156,7 +158,9 @@ def main():
   width = 10.0
   smooth_sigma = 0.5  # Mollification width, five grid points.
 
-  print(f"Initializing square aperture (width={width}, sigma={smooth_sigma})...")
+  print(
+    f"Initializing square aperture (width={width}, sigma={smooth_sigma})..."
+  )
   psi_0 = get_square_aperture_analytical(
     sim_config, width, z=0.0, smooth_sigma=smooth_sigma
   )

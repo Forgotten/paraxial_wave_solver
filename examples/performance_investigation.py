@@ -1,4 +1,6 @@
-"""Reproducible precision and CPU cost investigation; no production defaults change.
+"""Reproducible precision and CPU cost investigation.
+
+No production default is changed by running it.
 
 References solve separable, genuinely two-dimensional linear problems using
 independent SciPy integration (paraxial) or eigendecomposition (full-index).
@@ -41,14 +43,19 @@ METHODS = (
 
 
 def reference_problem(n, method, length=0.8):
-  """Independent fixed-grid references; root and paraxial models stay separate."""
+  """Independent fixed-grid references for the root and paraxial models.
+
+  The two models are kept separate.
+  """
   dx, k = 0.25, 2 * np.pi
   x = np.arange(n)
   q = 2 * np.pi * np.fft.fftfreq(n, d=dx)
   symbol = -q * q
   if method.startswith("fd_"):
     theta = q * dx
-    symbol = (-2 * np.cos(2 * theta) + 32 * np.cos(theta) - 30) / (12 * dx * dx)
+    symbol = (-2 * np.cos(2 * theta) + 32 * np.cos(theta) - 30) / (
+      12 * dx * dx
+    )
   vx, vy = 0.12 * np.cos(2 * np.pi * x / n), 0.07 * np.sin(4 * np.pi * x / n)
   fx = (1 + 0.2 * np.sin(2 * np.pi * x / n)) * np.exp(2j * np.pi * x / n)
   fy = (1 + 0.1 * np.cos(4 * np.pi * x / n)) * np.exp(-2j * np.pi * x / n)
@@ -57,9 +64,12 @@ def reference_problem(n, method, length=0.8):
     # H=Lx+Ly+k²(1+vx(x))², initial y is a single Fourier mode.
     fy = np.exp(-2j * np.pi * x / n)
     lap = np.fft.ifft(symbol[:, None] * np.fft.fft(np.eye(n), axis=0), axis=0)
-    values, vectors = eigh(lap + np.diag(k * k * (1 + vx) ** 2) + symbol[1] * np.eye(n))
+    values, vectors = eigh(
+      lap + np.diag(k * k * (1 + vx) ** 2) + symbol[1] * np.eye(n)
+    )
     final_x = vectors @ (
-      np.exp(1j * length * (np.sqrt(values + 0j) - k)) * (vectors.conj().T @ fx)
+      np.exp(1j * length * (np.sqrt(values + 0j) - k))
+      * (vectors.conj().T @ fx)
     )
     return fx[:, None] * fy, (vx, np.zeros(n)), final_x[:, None] * fy, 0.0
 
@@ -70,9 +80,8 @@ def reference_problem(n, method, length=0.8):
         + 1j * k * potential * np.cos(frequency * z) * field
       )
 
-    result = solve_ivp(
-      rhs, (0.0, length), initial, method="DOP853", rtol=tolerance, atol=tolerance / 10
-    )
+    result = solve_ivp(rhs, (0.0, length), initial, method="DOP853",
+                       rtol=tolerance, atol=tolerance / 10)
     if not result.success:
       raise RuntimeError(result.message)
     return result.y[:, -1]
@@ -102,7 +111,10 @@ def measure(
   restart=20,
   krylov_dim=32,
 ):
-  """Return explicit failures and actual output dtype, never silently promote."""
+  """Return explicit failures and the actual output dtype.
+
+  Precision is never silently promoted.
+  """
   row = dict(method=method, n=n, nz=nz, precision=precision, history=history)
   if method == "pade" and precision == 32:
     return dict(row, status="unsupported: production Padé requires x64")
@@ -117,7 +129,9 @@ def measure(
       "fd_cn": "crank_nicolson",
     }.get(method, method)
     tolerance = (
-      (2e-5 if precision == 32 else 1e-11) if linear_rtol is None else linear_rtol
+      (2e-5 if precision == 32 else 1e-11)
+      if linear_rtol is None
+      else linear_rtol
     )
     sc = pws.SolverConfig(
       method="finite_difference" if method.startswith("fd_") else "spectral",
@@ -136,14 +150,18 @@ def measure(
     def index(z, data):
       if method in ("lanczos", "pade"):
         return data[0][:, None]
-      return data[0][:, None] * jnp.cos(z) + data[1][None, :] * jnp.cos(1.3 * z)
+      return data[0][:, None] * jnp.cos(z) + data[1][None, :] * jnp.cos(
+        1.3 * z
+      )
 
     obj = pws.ParaxialWaveSolver(sim, sc, pws.PMLConfig(0, 0), index)
     field = jnp.asarray(initial.astype(dtype))
     medium = tuple(jnp.asarray(m.astype(real)) for m in media)
 
     def run(field, medium):
-      return obj.solve(field, medium=medium, return_history=history, checkpoint=False)
+      return obj.solve(
+        field, medium=medium, return_history=history, checkpoint=False
+      )
 
     jax.block_until_ready((field, medium))
     start = time.perf_counter()
@@ -170,7 +188,9 @@ def measure(
       median_seconds=float(np.median(durations)),
       min_seconds=float(np.min(durations)),
       max_seconds=float(np.max(durations)),
-      relative_field_error=float(np.linalg.norm(out - exact) / np.linalg.norm(exact))
+      relative_field_error=float(
+        np.linalg.norm(out - exact) / np.linalg.norm(exact)
+      )
       if finite
       else None,
       relative_intensity_error=float(
@@ -198,7 +218,9 @@ def main():
   parser = argparse.ArgumentParser(description=__doc__)
   parser.add_argument("--sizes", type=int, nargs="+", default=[64, 128])
   parser.add_argument("--counts", type=int, nargs="+", default=[8, 32])
-  parser.add_argument("--methods", nargs="+", choices=METHODS, default=list(METHODS))
+  parser.add_argument(
+    "--methods", nargs="+", choices=METHODS, default=list(METHODS)
+  )
   parser.add_argument(
     "--precisions", type=int, nargs="+", choices=[32, 64], default=[64, 32]
   )

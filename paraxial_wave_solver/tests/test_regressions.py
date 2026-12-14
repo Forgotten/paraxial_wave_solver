@@ -27,7 +27,7 @@ def test_kerr_with_complex_index_exact_local_flow(absorption, x64):
   integral = sim.lz if a == 0 else -np.expm1(-2*a*sim.lz)/(2*a)
   phase = sim.k0 * (0.02*sim.lz + sim.n2 * abs(1.2+0.3j)**2 * integral)
   expected = initial * np.exp(-a*sim.lz + 1j*phase)
-  np.testing.assert_allclose(out, expected, atol=1e-11)
+  assert out == pytest.approx(expected, rel=1e-7, abs=1e-11)
   derivative = jax.grad(lambda m: jnp.real(solver.solve(
     initial, medium=m, return_history=False)[0][0, 0]))(absorption)
   assert jnp.isfinite(derivative)
@@ -47,8 +47,8 @@ def test_overrides_match_fresh_solver_in_z_dependent_medium(stepper, x64):
   out, zs = solver.solve(initial, z_0=0.4, medium=0.03, operators=ops,
                          observable_fn=lambda f, z: z)
   expected, _ = fresh.solve(initial, z_0=0.4, medium=0.03)
-  np.testing.assert_allclose(out, expected, atol=1e-11)
-  np.testing.assert_allclose(zs, 0.4+new.dz*np.arange(new.nz), atol=1e-12)
+  assert out == pytest.approx(expected, rel=1e-7, abs=1e-11)
+  assert zs == pytest.approx(0.4+new.dz*np.arange(new.nz), rel=1e-7, abs=1e-12)
 
 
 def test_wide_angle_optical_phase_survives_float32():
@@ -59,9 +59,10 @@ def test_wide_angle_optical_phase_survives_float32():
   )
   q = 2*np.pi/sim.lx
   expected = np.exp(-1j*sim.dz*q*q/(np.sqrt(sim.k**2-q*q)+sim.k))
-  assert abs(expected-1) > 0.01
-  np.testing.assert_allclose(solver._operators['linear'][0][1, 0], expected,
-                            atol=1e-6)
+  assert expected != pytest.approx(1, abs=0.01)
+  assert solver._operators['linear'][0][1, 0] == pytest.approx(
+    expected, rel=1e-7, abs=1e-6,
+  )
 
 
 def test_unsafe_wide_angle_composition_is_rejected():

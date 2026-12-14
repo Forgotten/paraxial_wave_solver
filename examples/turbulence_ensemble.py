@@ -112,7 +112,8 @@ def run(strength: float, seed: int) -> tuple:
 
 
 def convergence(fields: jnp.ndarray, sim_config: pws.SimulationConfig) -> dict:
-  """Returns the relative standard error of two statistics against ensemble size.
+  """Returns the relative standard error of two statistics against ensemble
+  size.
 
   Subsets of the ensemble already computed are reused rather than propagated
   again, so this costs only the bootstrap.
@@ -225,7 +226,9 @@ def main():
     print(f"  {size:>6}{cells}")
 
   print("\nBoth statistics improve as the inverse square root of the ensemble")
-  print("size, but with markedly different prefactors: the scintillation index")
+  print(
+    "size, but with markedly different prefactors: the scintillation index"
+  )
   print("is a ratio of fourth to second intensity moments and is the more")
   print("expensive of the two to estimate. It is also biased low at small")
   print("ensemble size, so a short run reports a confidently wrong value")

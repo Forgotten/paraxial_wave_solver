@@ -77,7 +77,9 @@ def main():
   axes[0].loglog(counts, cn_errors[0] * (counts[0] / np.array(counts))**2,
                  'k--', label='second order')
   axes[0].set_xlabel('Propagation steps')
-  axes[1].semilogy(degrees, root_errors, 'o-', label='Padé vs dense square root')
+  axes[1].semilogy(
+    degrees, root_errors, 'o-', label='Padé vs dense square root'
+  )
   axes[1].set_xlabel('Padé degree (fixed dz)')
   for ax in axes:
     ax.set_ylabel('Relative field L2 error')

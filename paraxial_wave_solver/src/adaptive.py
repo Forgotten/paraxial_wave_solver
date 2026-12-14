@@ -45,7 +45,9 @@ class AdaptiveConfig:
 
 @dataclass(frozen=True)
 class AdaptiveResult:
-  """Final field, requested planes (including final), and controller statistics.
+  """Final field, requested planes and controller statistics.
+
+  The requested planes include the final one.
 
   history is shaped (len(z), nx, ny); step_sizes records accepted macrosteps,
   each computed as two half steps. Rejected trials never enter the history.
@@ -76,22 +78,26 @@ def adaptive_solve(
 ) -> AdaptiveResult:
   """Propagates to z_end using local step-doubling error control.
 
-  Supports explicit, Magnus, collocation, CN, and unfiltered split-step methods.
-  Output
-  planes are hit exactly (no interpolation); the final plane is always saved.
-  stop_z adds mandatory step boundaries without saving extra fields. For
-  discontinuous media use solve_segments to resolve endpoint-side semantics.
+  Supports explicit, Magnus, collocation, CN, and unfiltered split-step
+  methods. Output planes are hit exactly (no interpolation); the final plane
+  is always saved. stop_z adds mandatory step boundaries without saving extra
+  fields. For discontinuous media use solve_segments to resolve endpoint-side
+  semantics.
   The initial trial size is SimulationConfig.dz, clipped to configured bounds.
   params accepts k0/n0 overrides; dz is owned by the controller. Neither this
   host loop nor its accept/reject decisions support jit, vmap, or gradients.
   """
   cfg = config or AdaptiveConfig()
   sc = solver.solver_config
-  if sc.stepper not in ('rk4', 'etdrk4', 'magnus4', 'crank_nicolson', 'split_step',
-                        'gauss4', 'radau5'):
-    raise ValueError('Adaptive stepping requires a supported paraxial stepper.')
+  if sc.stepper not in ('rk4', 'etdrk4', 'magnus4', 'crank_nicolson',
+                        'split_step', 'gauss4', 'radau5'):
+    raise ValueError(
+      'Adaptive stepping requires a supported paraxial stepper.'
+    )
   if sc.dealias:
-    raise ValueError('Adaptive step doubling does not support dealias filtering.')
+    raise ValueError(
+      'Adaptive step doubling does not support dealias filtering.'
+    )
   order = {'rk4': 4, 'etdrk4': 4, 'magnus4': 4, 'gauss4': 4,
            'radau5': 5}.get(sc.stepper, 2)
   if sc.stepper == 'split_step' and not solver._has_pml:
@@ -107,13 +113,18 @@ def adaptive_solve(
   if (planes.ndim != 1 or not np.all(np.isfinite(planes))
       or np.any(np.diff(planes) <= 0) or np.any(planes < z)
       or np.any(planes > end)):
-    raise ValueError('save_z must be increasing finite planes within the interval.')
+    raise ValueError(
+      'save_z must be increasing finite planes within the interval.'
+    )
   if not len(planes) or planes[-1] != end:
     planes = np.append(planes, end)
   stops = np.asarray([] if stop_z is None else stop_z, dtype=float)
   if (stops.ndim != 1 or not np.all(np.isfinite(stops))
-      or np.any(np.diff(stops) <= 0) or np.any(stops < z) or np.any(stops > end)):
-    raise ValueError('stop_z must be increasing finite planes within the interval.')
+      or np.any(np.diff(stops) <= 0)
+      or np.any(stops < z) or np.any(stops > end)):
+    raise ValueError(
+      'stop_z must be increasing finite planes within the interval.'
+    )
   targets = np.union1d(planes, stops)
   save_set = set(planes.tolist())
   field = jnp.asarray(psi_0)
@@ -132,7 +143,9 @@ def adaptive_solve(
       remaining = float(target-z)
       h = min(h, remaining, cfg.max_step)
       if z+h == z:
-        raise RuntimeError('Adaptive step cannot advance the propagation coordinate.')
+        raise RuntimeError(
+          'Adaptive step cannot advance the propagation coordinate.'
+        )
       coarse, fine = _trial(solver, field, z, h, medium, params)
       scale = cfg.atol + cfg.rtol*jnp.maximum(jnp.abs(field), jnp.abs(fine))
       error = float(jnp.sqrt(jnp.mean(

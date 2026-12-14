@@ -1,8 +1,7 @@
-"""Warm starts preserve the solved system, residual contract, and derivatives."""
+"""Warm starts preserve the solved system, residuals, and derivatives."""
 
 import jax
 import jax.numpy as jnp
-import numpy as np
 import pytest
 
 from paraxial_wave_solver.src.linear_solvers import solve_linear_system
@@ -16,7 +15,9 @@ def test_warm_start_dense_system_and_gradient(warm, x64):
   def objective(t):
     operator = matrix+t*jnp.eye(3)
     guess = .3*rhs*t if warm else None
-    result = solve_linear_system(lambda v: operator@v, rhs, x0=guess, rtol=1e-12)
+    result = solve_linear_system(
+      lambda v: operator @ v, rhs, x0=guess, rtol=1e-12
+    )
     return jnp.real(jnp.vdot(rhs, result.solution))
 
   def expected(t):
@@ -33,7 +34,7 @@ def test_exact_guess_and_failed_residual(x64):
   result = solve_linear_system(lambda v: diagonal*v, rhs, x0=rhs/diagonal,
                                rtol=1e-12, restart=1, maxiter=1)
   assert result.converged
-  np.testing.assert_allclose(result.solution, rhs/diagonal, atol=1e-14)
+  assert result.solution == pytest.approx(rhs/diagonal, rel=1e-7, abs=1e-14)
   failed = solve_linear_system(lambda v: diagonal*v, rhs, x0=rhs,
                                rtol=1e-12, restart=1, maxiter=1)
   assert not failed.converged

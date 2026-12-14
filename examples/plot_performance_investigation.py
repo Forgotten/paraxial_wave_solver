@@ -10,7 +10,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():
-  rows = json.loads((ROOT / "benchmarks/mac_precision.json").read_text())["rows"]
+  rows = json.loads((ROOT / "benchmarks/mac_precision.json").read_text())[
+    "rows"
+  ]
   methods = [
     "split_step",
     "yoshida4",
@@ -25,7 +27,9 @@ def main():
     "lanczos",
   ]
   selected = {
-    (r["method"], r["precision"]): r for r in rows if r["n"] == 128 and r["nz"] == 8
+    (r["method"], r["precision"]): r
+    for r in rows
+    if r["n"] == 128 and r["nz"] == 8
   }
   fig, axes = plt.subplots(1, 3, figsize=(15, 6), layout="constrained")
   y = np.arange(len(methods))
@@ -41,14 +45,18 @@ def main():
   axes[0].set_title("CPU: dtype + tolerance policy\n128², 8 steps")
   for precision, marker, color in [(64, "o", "#246b9e"), (32, "x", "#d77722")]:
     errors = [selected[m, precision]["relative_field_error"] for m in methods]
-    axes[1].scatter(errors, y, label=f"FP{precision}", marker=marker, color=color)
+    axes[1].scatter(
+      errors, y, label=f"FP{precision}", marker=marker, color=color
+    )
   axes[1].set_yticks(y, methods)
   axes[1].invert_yaxis()
   axes[1].set_xscale("log")
   axes[1].set_xlabel("Relative complex-field error")
   axes[1].set_title("Precision has an accuracy cost\nIndependent references")
   axes[1].legend()
-  cpu = json.loads((ROOT / "benchmarks/mac_mlx_cpu_baseline.json").read_text())["rows"]
+  cpu = json.loads(
+    (ROOT / "benchmarks/mac_mlx_cpu_baseline.json").read_text()
+  )["rows"]
   gpu = json.loads((ROOT / "benchmarks/mac_mlx.json").read_text())["rows"]
   for data, label, color in [
     (cpu, "JAX CPU", "#246b9e"),
@@ -67,7 +75,9 @@ def main():
   axes[2].legend()
   for ax in axes:
     ax.grid(axis="x", alpha=0.2)
-  fig.suptitle("Apple M4: measured opportunities and accuracy trade-offs", fontsize=16)
+  fig.suptitle(
+    "Apple M4: measured opportunities and accuracy trade-offs", fontsize=16
+  )
   fig.savefig(ROOT / "benchmarks/mac_performance.png", dpi=160)
   plt.close(fig)
 

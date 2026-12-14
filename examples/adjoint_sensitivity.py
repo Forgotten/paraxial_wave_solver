@@ -43,7 +43,7 @@ def build() -> tuple[pws.SimulationConfig, pws.ParaxialWaveSolver, pws.Field]:
 
 
 def _on_axis_weight(sim_config: pws.SimulationConfig) -> pws.Field:
-  """A soft on-axis window, so the objective is smooth rather than one pixel."""
+  """A soft on-axis window, so the objective is smooth, not a single pixel."""
   x = jnp.arange(sim_config.nx) * sim_config.dx - sim_config.lx / 2
   y = jnp.arange(sim_config.ny) * sim_config.dy - sim_config.ly / 2
   r2 = x[:, None]**2 + y[None, :]**2
@@ -169,7 +169,7 @@ def main():
   print(f"  encircled power {before:.4f} -> {after:.4f} "
         f"({after / before:.2f}x)")
 
-  # ---------------- figure ----------------
+  # Figure.
   centre = sim_config.ny // 2
   fig, axes = plt.subplots(2, 3, figsize=(16, 9))
 

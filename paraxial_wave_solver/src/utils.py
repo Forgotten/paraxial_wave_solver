@@ -117,10 +117,10 @@ class _BeamFrame:
     # the d(psi)/dz = (1j / 2k) lap(psi) convention used by the solver.
     q0 = -1j * self.z_R
     q = z + q0
-    q_ratio = q0 / q                       # (w0 / w_z) * exp(-1j * zeta)
+    q_ratio = q0 / q                       # (w0 / w_z) * exp(-1j * zeta).
 
     self.w_z = w0 * jnp.abs(q) / self.z_R
-    self.gouy = q_ratio / jnp.abs(q_ratio)  # exp(-1j * zeta)
+    self.gouy = q_ratio / jnp.abs(q_ratio)  # exp(-1j * zeta).
     self.gaussian = jnp.exp(1j * self.k * self.r2 / (2 * q))
     self.amplitude = 1.0 / self.w_z
 

@@ -7,7 +7,8 @@ from .linear_solvers import solve_linear_system
 
 
 def collocation_tableau(stepper):
-  """Returns A, b, c for Gauss order 4 or stiffly accurate Radau IIA order 5."""
+  """Returns A, b, c for Gauss order 4 or stiffly accurate Radau IIA order 5.
+  """
   if stepper == 'gauss4':
     q = 3**.5/6
     a = [[.25, .25-q], [.25+q, .25]]

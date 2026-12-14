@@ -27,7 +27,8 @@ The PML is applied as exp(-sigma*dz/2) at each end of the full step.
 `splitting_order=4` composes three Strang steps with Yoshida weights; an outer
 PML split reduces the overall order to two.
 The RK4 kernel instead applies four-stage Runge-Kutta directly to the
-right-hand side, with L_perp a finite-difference stencil or the spectral Laplacian.
+right-hand side, with L_perp a finite-difference stencil or the spectral
+Laplacian.
 
 ETDRK4 integrates homogeneous spectral diffraction exactly and applies four
 explicit stages to local refraction, Kerr, and absorption. Smooth problems
@@ -446,7 +447,8 @@ def checkpoint_group_size(nz: int, save_every: int) -> int:
 
   The group must be a whole number of save blocks and must divide nz, so the
   ideal sqrt(nz) is rounded to the nearest admissible divisor. Prime nz with
-  save_every=1 selects one step and does not achieve square-root memory scaling.
+  save_every=1 selects one step and does not achieve square-root memory
+  scaling.
 
   Args:
     nz: Total number of propagation steps.
@@ -518,7 +520,9 @@ def _propagate(
       emitted = None
     else:
       field = jnp.fft.ifft2(psi) if spectral_state else psi
-      emitted = field if observable_fn is None else observable_fn(field, z_block[0])
+      emitted = (
+        field if observable_fn is None else observable_fn(field, z_block[0])
+      )
     psi, _ = lax.scan(advance, psi, z_block)
     return psi, emitted
 
@@ -534,7 +538,7 @@ def _propagate(
     psi_final = jnp.fft.ifft2(psi_final)
 
   if return_history:
-    # (n_groups, saves_per_group, ...) -> (n_saves, ...)
+    # (n_groups, saves_per_group, ...) -> (n_saves, ...).
     emitted = jax.tree_util.tree_map(
       lambda a: a.reshape((-1,) + a.shape[2:]), emitted
     )
@@ -600,22 +604,35 @@ class ParaxialWaveSolver:
         f"ny={sim_config.ny}; it must be smaller than ny / 2."
       )
 
-    if (solver_config.stepper in ('crank_nicolson', 'pade', 'magnus4', 'lanczos',
-                                  'gauss4', 'radau5')
-        and sim_config.n2 != 0):
+    if (
+      solver_config.stepper
+      in ('crank_nicolson', 'pade', 'magnus4', 'lanczos', 'gauss4', 'radau5')
+      and sim_config.n2 != 0
+    ):
       raise ValueError("Linear steppers require n2=0.")
-    if solver_config.stepper == 'magnus4' and pml_config.use_complex_stretching:
-      raise ValueError("Magnus currently supports local absorption, not stretching.")
+    stretching = pml_config.use_complex_stretching
+    if solver_config.stepper == 'magnus4' and stretching:
+      raise ValueError(
+        "Magnus currently supports local absorption, not stretching."
+      )
     if solver_config.stepper == 'etdrk4' and pml_config.use_complex_stretching:
-      raise ValueError("ETDRK4 supports the absorbing potential, not stretching.")
+      raise ValueError(
+        "ETDRK4 supports the absorbing potential, not stretching."
+      )
     if solver_config.stepper in ('pade', 'lanczos'):
       if solver_config.stepper == 'pade' and not jax.config.jax_enable_x64:
-        raise ValueError("Padé propagation requires enable_x64() before construction.")
+        raise ValueError(
+          "Padé propagation requires enable_x64() before construction."
+        )
       if (pml_config.strength > 0
           and (pml_config.width_x or pml_config.width_y)):
-        raise ValueError("Full-index root propagation currently requires no PML.")
+        raise ValueError(
+          "Full-index root propagation currently requires no PML."
+        )
       if pml_config.use_complex_stretching:
-        raise ValueError("Full-index root propagation does not support stretching.")
+        raise ValueError(
+          "Full-index root propagation does not support stretching."
+        )
 
     _warn_if_unstable(solver_config, sim_config)
 
@@ -788,14 +805,19 @@ class ParaxialWaveSolver:
           numerator, coefficients = pade_coefficients(
             dz * k, solver_config.pade_order, solver_config.pade_rotation,
           )
-          operators['pade_num'], operators['pade_den'] = numerator, coefficients
-          y = jnp.exp(-1j * solver_config.pade_rotation) * (1 + symbol / k**2) - 1
+          operators['pade_num'] = numerator
+          operators['pade_den'] = coefficients
+          rotation = jnp.exp(-1j * solver_config.pade_rotation)
+          y = rotation * (1 + symbol / k**2) - 1
           denominator = jnp.polyval(coefficients[::-1], y)
         operators['inverse_reference'] = 1 / denominator
     return operators
 
   def solve_segments(self, psi_0: Field, boundaries, media, **kwargs):
-    """March separate media on closed intervals; see sampled_media.solve_segments."""
+    """March separate media on closed intervals.
+
+    See `sampled_media.solve_segments`.
+    """
     from .sampled_media import solve_segments
     return solve_segments(self, psi_0, boundaries, media, **kwargs)
 

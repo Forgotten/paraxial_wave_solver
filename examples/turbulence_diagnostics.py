@@ -94,7 +94,9 @@ def run(
   )
   final_metrics = observable(psi_final, sim_config.lz)
   history = jax.tree_util.tree_map(
-    lambda h, f: jnp.concatenate([h, jnp.asarray(f)[None]]), history, final_metrics
+    lambda h, f: jnp.concatenate([h, jnp.asarray(f)[None]]),
+    history,
+    final_metrics,
   )
   return history, psi_0, psi_final, sim_config
 
