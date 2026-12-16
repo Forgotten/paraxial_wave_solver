@@ -1,5 +1,7 @@
 """Adaptive local control, endpoint handling, and tolerance convergence."""
 
+from typing import Any
+
 import jax.numpy as jnp
 import numpy as np
 import pytest
@@ -10,7 +12,7 @@ from paraxial_wave_solver.tests.reference_solutions import (
 )
 
 
-def solver(stepper='etdrk4', **kwargs):
+def solver(stepper: str = 'etdrk4', **kwargs: Any) -> pws.ParaxialWaveSolver:
   sim = pws.SimulationConfig(6, 6, 1., 1., .8, 2, 1., **kwargs)
   return pws.ParaxialWaveSolver(
     sim, pws.SolverConfig(method='spectral', stepper=stepper),
@@ -18,7 +20,7 @@ def solver(stepper='etdrk4', **kwargs):
   )
 
 
-def test_rejections_outputs_and_nonzero_origin(x64):
+def test_rejections_outputs_and_nonzero_origin(x64: None) -> None:
   obj = solver()
   result = obj.solve_adaptive(
     jnp.ones((6, 6), dtype=complex), 2., z_0=.3, medium=.6,
@@ -36,7 +38,10 @@ def test_rejections_outputs_and_nonzero_origin(x64):
 
 @pytest.mark.parametrize('stepper', ['etdrk4', 'rk4', 'magnus4', 'gauss4',
                                     'radau5', 'split_step', 'crank_nicolson'])
-def test_tolerance_convergence_against_independent_ode(stepper, x64):
+def test_tolerance_convergence_against_independent_ode(
+  stepper: str,
+  x64: None,
+) -> None:
   obj = solver(stepper)
   n = 6
   x = np.arange(n)[:, None]
@@ -45,7 +50,7 @@ def test_tolerance_convergence_against_independent_ode(stepper, x64):
   q = 2*np.pi*np.fft.fftfreq(n)
   symbol = -(q[:, None]**2+q[None, :]**2)
 
-  def rhs(z, u):
+  def rhs(z: float, u: np.ndarray) -> np.ndarray:
     field = u.reshape(n, n)
     return (1j*np.fft.ifft2(symbol*np.fft.fft2(field))/(4*np.pi)
             + 2j*np.pi*medium*(1+np.sin(z))*field).ravel()
@@ -68,7 +73,7 @@ def test_tolerance_convergence_against_independent_ode(stepper, x64):
   assert counts[-1] > counts[0], counts
 
 
-def test_zero_field_and_step_bound(x64):
+def test_zero_field_and_step_bound(x64: None) -> None:
   result = solver().solve_adaptive(
     jnp.zeros((6, 6), dtype=complex), .31, medium=.1,
     config=pws.AdaptiveConfig(max_step=.1),
@@ -82,12 +87,12 @@ def test_zero_field_and_step_bound(x64):
 @pytest.mark.parametrize('kwargs', [dict(rtol=0), dict(atol=float('nan')),
                                    dict(max_step=0), dict(max_steps=0),
                                    dict(safety=1)])
-def test_invalid_controls(kwargs):
+def test_invalid_controls(kwargs: dict[str, Any]) -> None:
   with pytest.raises(ValueError):
     pws.AdaptiveConfig(**kwargs)
 
 
-def test_failure_limits_and_invalid_planes(x64):
+def test_failure_limits_and_invalid_planes(x64: None) -> None:
   obj = solver()
   psi = jnp.ones((6, 6), dtype=complex)
   with pytest.raises(RuntimeError, match='min_step'):

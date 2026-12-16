@@ -1,3 +1,6 @@
+from collections.abc import Callable
+
+import jax
 import jax.numpy as jnp
 import pytest
 
@@ -9,7 +12,7 @@ from paraxial_wave_solver.src.operators import (
 )
 
 
-def test_laplacian_spectral_gaussian(x64):
+def test_laplacian_spectral_gaussian(x64: None) -> None:
   """Test the spectral Laplacian against the analytical Gaussian derivative."""
   nx, ny = 128, 128
   dx, dy = 0.1, 0.1
@@ -37,7 +40,7 @@ def test_laplacian_spectral_gaussian(x64):
 
 
 @pytest.mark.parametrize("order", [2, 4, 6])
-def test_laplacian_fd_convergence_order(order, x64):
+def test_laplacian_fd_convergence_order(order: int, x64: None) -> None:
   """Test that each FD stencil converges at its nominal order."""
   errors = []
   dxs = [0.2, 0.1, 0.05]
@@ -61,7 +64,7 @@ def test_laplacian_fd_convergence_order(order, x64):
   assert rate > order - 1.0, f"order {order}: measured rate {rate}"
 
 
-def test_laplacian_9point_convergence_order(x64):
+def test_laplacian_9point_convergence_order(x64: None) -> None:
   """The compact 9-point stencil is 2nd order accurate but more isotropic."""
   errors = []
   dxs = [0.2, 0.1, 0.05]
@@ -85,21 +88,21 @@ def test_laplacian_9point_convergence_order(x64):
   assert rate > 1.0
 
 
-def test_laplacian_fd_rejects_unknown_order():
+def test_laplacian_fd_rejects_unknown_order() -> None:
   """An unsupported stencil order is reported rather than silently ignored."""
   field = jnp.zeros((8, 8))
   with pytest.raises(ValueError, match="Unsupported FD order"):
     laplacian_fd(field, 0.1, 0.1, order=3)
 
 
-def test_9point_requires_equal_spacing():
+def test_9point_requires_equal_spacing() -> None:
   """The compact stencil is only isotropic for dx == dy, and says so."""
   field = jnp.zeros((8, 8))
   with pytest.raises(ValueError, match="dx == dy"):
     laplacian_fd_9point(field, 0.1, 0.2)
 
 
-def test_9point_rejects_stretching():
+def test_9point_rejects_stretching() -> None:
   """Coordinate stretching is unimplemented for the compact stencil."""
   field = jnp.zeros((8, 8))
   params = {'sx': jnp.ones((8, 1)), 'sy': jnp.ones((1, 8)),
@@ -108,7 +111,7 @@ def test_9point_rejects_stretching():
     laplacian_fd_9point(field, 0.1, 0.1, params)
 
 
-def test_9point_stencil_is_more_isotropic_than_the_5_point(x64):
+def test_9point_stencil_is_more_isotropic_than_the_5_point(x64: None) -> None:
   """The compact stencil's whole purpose: a direction-independent error.
 
   Both stencils are 2nd order, so a convergence-rate test cannot tell them
@@ -125,7 +128,7 @@ def test_9point_stencil_is_more_isotropic_than_the_5_point(x64):
   x = jnp.arange(n) * h
   modes = [(5, 0), (4, 3), (3, 4), (0, 5)]      # |m| = 5 for every pair.
 
-  def symbol_spread(operator):
+  def symbol_spread(operator: Callable[..., jax.Array]) -> float:
     errors = []
     for mx, my in modes:
       kx = 2 * jnp.pi * mx / length

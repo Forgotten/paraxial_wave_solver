@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -16,13 +18,13 @@ from paraxial_wave_solver.src.utils import (
 )
 
 
-def _config(nx=32, ny=32, nz=32):
+def _config(nx: int = 32, ny: int = 32, nz: int = 32) -> SimulationConfig:
   return SimulationConfig(
     nx=nx, ny=ny, dx=0.1, dy=0.1, dz=0.1, nz=nz, wavelength=1.0
   )
 
 
-def test_random_medium_shape_and_strength():
+def test_random_medium_shape_and_strength() -> None:
   sim_config = _config()
   delta_n = random_medium(
     sim_config, correlation_length=0.5, strength=1e-3,
@@ -33,7 +35,7 @@ def test_random_medium_shape_and_strength():
   assert jnp.std(delta_n) == pytest.approx(1e-3, rel=1e-5, abs=1e-8)
 
 
-def test_random_medium_is_reproducible():
+def test_random_medium_is_reproducible() -> None:
   sim_config = _config()
   kwargs = dict(correlation_length=0.5, strength=1e-3)
   first = random_medium(sim_config, key=jax.random.PRNGKey(7), **kwargs)
@@ -44,7 +46,10 @@ def test_random_medium_is_reproducible():
 
 
 @pytest.mark.parametrize("correlation_length", [0.3, 0.4, 0.6])
-def test_random_medium_correlation_length(correlation_length, x64):
+def test_random_medium_correlation_length(
+  correlation_length: float,
+  x64: None,
+) -> None:
   """The medium's correlation really is the requested length.
 
   Measured at a lag of one correlation length, where the autocorrelation of a
@@ -66,7 +71,7 @@ def test_random_medium_correlation_length(correlation_length, x64):
   )
 
 
-def test_random_medium_spectral_shape_and_realness():
+def test_random_medium_spectral_shape_and_realness() -> None:
   sim_config = _config()
   volume = random_medium_spectral(
     sim_config, Cn2=1e-13, L0=2e-2, l0=1e-3, key=jax.random.PRNGKey(1)
@@ -76,7 +81,7 @@ def test_random_medium_spectral_shape_and_realness():
   assert bool(jnp.all(jnp.isfinite(volume)))
 
 
-def test_random_medium_spectral_scales_with_cn2():
+def test_random_medium_spectral_scales_with_cn2() -> None:
   """Fluctuation amplitude scales as sqrt(Cn2)."""
   sim_config = _config()
   kwargs = dict(L0=2e-2, l0=1e-3, key=jax.random.PRNGKey(1))
@@ -90,7 +95,7 @@ def test_random_medium_spectral_scales_with_cn2():
 # Streaming phase screens.
 # --------------------------------------------------------------------------
 
-def test_phase_screen_shape_and_strength(x64):
+def test_phase_screen_shape_and_strength(x64: None) -> None:
   sim_config = _config(nx=64, ny=64)
   screen = phase_screen(
     jax.random.PRNGKey(0), sim_config, correlation_length=0.5, strength=1e-3
@@ -100,7 +105,7 @@ def test_phase_screen_shape_and_strength(x64):
   assert jnp.std(screen) == pytest.approx(1e-3, rel=1e-5, abs=1e-8)
 
 
-def test_phase_screen_is_reproducible_and_key_dependent(x64):
+def test_phase_screen_is_reproducible_and_key_dependent(x64: None) -> None:
   sim_config = _config(nx=64, ny=64)
   kwargs = dict(sim_config=sim_config, correlation_length=0.5, strength=1e-3)
   a = phase_screen(jax.random.PRNGKey(3), **kwargs)
@@ -115,7 +120,7 @@ def test_phase_screen_is_reproducible_and_key_dependent(x64):
   )
 
 
-def test_phase_screen_matches_volume_transverse_statistics(x64):
+def test_phase_screen_matches_volume_transverse_statistics(x64: None) -> None:
   """Screens reproduce a slice of random_medium across the transverse plane.
 
   This is what makes the streaming form a substitute rather than a different
@@ -139,7 +144,7 @@ def test_phase_screen_matches_volume_transverse_statistics(x64):
     axis=-1,
   )
 
-  def lag_one(field, axis):
+  def lag_one(field: jax.Array, axis: int) -> float:
     return float(
       jnp.mean(field * jnp.roll(field, 1, axis=axis)) / jnp.mean(field**2)
     )
@@ -151,7 +156,7 @@ def test_phase_screen_matches_volume_transverse_statistics(x64):
   assert lag_one(screens, 1) == pytest.approx(lag_one(volume, 1), abs=0.02)
 
 
-def test_phase_screens_are_uncorrelated_along_z(x64):
+def test_phase_screens_are_uncorrelated_along_z(x64: None) -> None:
   """The documented difference: independent screens carry no z-correlation.
 
   random_medium filters isotropically in three dimensions, so its slices are
@@ -177,7 +182,7 @@ def test_phase_screens_are_uncorrelated_along_z(x64):
     axis=-1,
   )
 
-  def longitudinal_lag_one(field):
+  def longitudinal_lag_one(field: jax.Array) -> float:
     return float(
       jnp.mean(field * jnp.roll(field, 1, axis=2)) / jnp.mean(field**2)
     )
@@ -186,12 +191,15 @@ def test_phase_screens_are_uncorrelated_along_z(x64):
   assert longitudinal_lag_one(screens) == pytest.approx(0, abs=0.05)
 
 
-def test_streaming_screens_propagate_and_differentiate(x64):
+def test_streaming_screens_propagate_and_differentiate(x64: None) -> None:
   """A medium given as a key, not a volume, still solves and differentiates."""
   sim_config = _config(nx=64, ny=64, nz=20)
   solver_config = SolverConfig(method='spectral', stepper='split_step')
 
-  def delta_n_fn(z, medium):
+  def delta_n_fn(
+    z: jax.Array,
+    medium: tuple[jax.Array, jax.Array],
+  ) -> jax.Array:
     key, strength = medium
     step = jnp.floor(z / sim_config.dz).astype(int)
     return phase_screen(
@@ -207,7 +215,7 @@ def test_streaming_screens_propagate_and_differentiate(x64):
         + (x[None, :] - sim_config.ly / 2)**2)
   psi_0 = jnp.exp(-r2 / 4.0).astype(complex)
 
-  def objective(strength):
+  def objective(strength: float | jax.Array) -> jax.Array:
     psi, _ = solver.solve(
       psi_0, medium=(jax.random.PRNGKey(0), strength), return_history=False
     )
@@ -219,11 +227,15 @@ def test_streaming_screens_propagate_and_differentiate(x64):
   assert jnp.isfinite(gradient)
 
 
-def _mean_power_spectrum(sample, shape, n_samples=4000):
+def _mean_power_spectrum(
+  sample: Callable[[jax.Array], jax.Array],
+  shape: tuple[int, ...],
+  n_samples: int = 4000,
+) -> np.ndarray:
   """Returns the ensemble-averaged power of every Fourier mode."""
   keys = jax.random.split(jax.random.PRNGKey(21), n_samples)
 
-  def power(key):
+  def power(key: jax.Array) -> jax.Array:
     return jnp.abs(jnp.fft.fftn(sample(key)))**2
 
   mean = jnp.mean(jax.lax.map(power, keys, batch_size=200), axis=0)
@@ -233,7 +245,11 @@ def _mean_power_spectrum(sample, shape, n_samples=4000):
 
 @pytest.mark.parametrize('kind', ['screen', 'volume'])
 @pytest.mark.parametrize('n', [8, 7], ids=['even', 'odd'])
-def test_gaussian_media_have_an_isotropic_spectrum(kind, n, x64):
+def test_gaussian_media_have_an_isotropic_spectrum(
+  kind: str,
+  n: int,
+  x64: None,
+) -> None:
   """Every mode carries the power of the target spectrum, on every axis.
 
   Independent complex draws on a reduced half-spectrum lose half the power
@@ -246,14 +262,14 @@ def test_gaussian_media_have_an_isotropic_spectrum(kind, n, x64):
   )
   spacings = (1.0, 0.8, 0.9)
   if kind == 'screen':
-    shape = (n, n + 1)
+    shape: tuple[int, ...] = (n, n + 1)
 
-    def sample(key):
+    def sample(key: jax.Array) -> jax.Array:
       return phase_screen(key, sim_config, length, 1.0)
   else:
     shape = (n, n + 1, n)
 
-    def sample(key):
+    def sample(key: jax.Array) -> jax.Array:
       return random_medium(sim_config, length, 1.0, key)
 
   grids = np.meshgrid(
@@ -276,21 +292,30 @@ def test_gaussian_media_have_an_isotropic_spectrum(kind, n, x64):
 # ---------------------------------------------------------------------------
 
 
-def _draw(kind, sim_config, correlation_length, strength):
+def _draw(
+  kind: str,
+  sim_config: SimulationConfig,
+  correlation_length: float,
+  strength: float | jax.Array,
+) -> jax.Array:
   key = jax.random.PRNGKey(0)
   if kind == 'volume':
     return random_medium(sim_config, correlation_length, strength, key)
   return phase_screen(key, sim_config, correlation_length, strength)
 
 
-def _small_config(n):
+def _small_config(n: int) -> SimulationConfig:
   return SimulationConfig(nx=n, ny=n, dx=1., dy=1., dz=1., nz=n,
                           wavelength=1.)
 
 
 @pytest.mark.parametrize('kind', ['volume', 'screen'])
 @pytest.mark.parametrize('n, length', [(1, 1.), (4, 1.), (4, 1e3)])
-def test_zero_strength_is_a_zero_perturbation(kind, n, length):
+def test_zero_strength_is_a_zero_perturbation(
+  kind: str,
+  n: int,
+  length: float,
+) -> None:
   traced = jax.jit(lambda s: _draw(kind, _small_config(n), length, s))
   for out in (_draw(kind, _small_config(n), length, 0.), traced(0.)):
     assert jnp.all(out == 0)
@@ -298,7 +323,11 @@ def test_zero_strength_is_a_zero_perturbation(kind, n, length):
 
 @pytest.mark.parametrize('kind', ['volume', 'screen'])
 @pytest.mark.parametrize('n, length', [(1, 1.), (4, 1e3), (4, np.inf)])
-def test_unrealizable_fluctuations_are_rejected(kind, n, length):
+def test_unrealizable_fluctuations_are_rejected(
+  kind: str,
+  n: int,
+  length: float,
+) -> None:
   with pytest.raises(ValueError, match='varying mode'):
     _draw(kind, _small_config(n), length, 1e-6)
   traced = jax.jit(lambda s: _draw(kind, _small_config(n), length, s))
@@ -306,7 +335,7 @@ def test_unrealizable_fluctuations_are_rejected(kind, n, length):
 
 
 @pytest.mark.parametrize('kind', ['volume', 'screen'])
-def test_strength_is_realized_up_to_the_domain_length(kind):
+def test_strength_is_realized_up_to_the_domain_length(kind: str) -> None:
   config = _small_config(4)
   for length in (.5, 2., 4.):
     out = _draw(kind, config, length, 1e-6)
@@ -316,10 +345,12 @@ def test_strength_is_realized_up_to_the_domain_length(kind):
 
 
 @pytest.mark.parametrize('kind', ['volume', 'screen'])
-def test_gradient_with_respect_to_strength_is_the_unit_fluctuation(kind):
+def test_gradient_with_respect_to_strength_is_the_unit_fluctuation(
+  kind: str,
+) -> None:
   config = _small_config(8)
 
-  def objective(strength):
+  def objective(strength: float | jax.Array) -> jax.Array:
     return jnp.sum(_draw(kind, config, 2., strength)**2)
 
   expected = 2*objective(1.)

@@ -17,7 +17,7 @@ benchmark = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(benchmark)
 
 
-def test_refinement_and_measurements(x64):
+def test_refinement_and_measurements(x64: None) -> None:
   rows = benchmark.run_case(counts=(4, 8, 16), steppers=('etdrk4',), repeats=1)
   errors = [r['relative_error'] for r in rows]
   assert np.all(np.log2(np.array(errors[:-1])/errors[1:]) > 3.7), errors
@@ -31,7 +31,10 @@ def test_refinement_and_measurements(x64):
 
 
 @pytest.mark.parametrize('case', benchmark.CASES)
-def test_reference_is_finite_and_absorption_passive(case, x64):
+def test_reference_is_finite_and_absorption_passive(
+  case: str,
+  x64: None,
+) -> None:
   _, initial, _, exact = benchmark.problem(case)
   assert np.all(np.isfinite(exact))
   if case in ('absorption', 'near_cutoff'):
@@ -42,12 +45,12 @@ def test_reference_is_finite_and_absorption_passive(case, x64):
     )
 
 
-def test_incompatible_physics_rejected(x64):
+def test_incompatible_physics_rejected(x64: None) -> None:
   with pytest.raises(ValueError, match='model'):
     benchmark.run_case('kerr', steppers=('pade',))
 
 
-def test_magnus_action_counts_and_accuracy(x64):
+def test_magnus_action_counts_and_accuracy(x64: None) -> None:
   fixed = benchmark.run_case(counts=(8,), steppers=('magnus4',), repeats=1,
                              exponential_backend='fixed_taylor')[0]
   adaptive = benchmark.run_case(counts=(8,), steppers=('magnus4',), repeats=1)[
@@ -61,14 +64,14 @@ def test_magnus_action_counts_and_accuracy(x64):
 
 
 @pytest.mark.parametrize('case', ['smooth', 'absorption', 'kerr'])
-def test_reduced_reference_matches_full_2d(case, x64):
+def test_reduced_reference_matches_full_2d(case: str, x64: None) -> None:
   from scipy.integrate import solve_ivp
 
   sim, initial, medium, exact = benchmark.problem(case)
   q = 2*np.pi*np.fft.fftfreq(sim.nx, d=sim.dx)
   symbol = -(q[:, None]**2+q[None, :]**2)
 
-  def rhs(z, flat):
+  def rhs(z: float, flat: np.ndarray) -> np.ndarray:
     field = flat.reshape(initial.shape)
     lap = np.fft.ifft2(symbol*np.fft.fft2(field))
     return (1j*lap/(2*sim.k)+1j*sim.k0*(medium*np.cos(z)

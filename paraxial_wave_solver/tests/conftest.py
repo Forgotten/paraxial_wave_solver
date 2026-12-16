@@ -6,12 +6,14 @@ that restores the previous value keeps each test's precision explicit and
 independent of collection order.
 """
 
+from collections.abc import Iterator
+
 import jax
 import pytest
 
 
 @pytest.fixture
-def x64():
+def x64() -> Iterator[None]:
   """Runs the test in float64, restoring the previous setting afterwards."""
   previous = jax.config.jax_enable_x64
   jax.config.update("jax_enable_x64", True)

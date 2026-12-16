@@ -16,8 +16,6 @@ returned by `ensemble_solve`, and reduce over it. They accept complex fields,
 whereas `ensemble_scintillation_index` takes intensities.
 """
 
-from typing import Any
-
 import jax
 import jax.numpy as jnp
 
@@ -416,7 +414,7 @@ def coherence_radius(
 def ensemble_statistics(
   fields: Field,
   sim_config: SimulationConfig,
-) -> dict[str, Any]:
+) -> dict[str, Field]:
   """Returns the standard turbulence statistics of an ensemble.
 
   Args:
@@ -494,7 +492,7 @@ def beam_diagnostics(
   psi: Field,
   sim_config: SimulationConfig,
   mask: Field | None = None,
-) -> dict[str, Any]:
+) -> dict[str, Field]:
   """Returns the common diagnostics as a dict, ready to use as an observable.
 
   Intended to be partially applied and handed to

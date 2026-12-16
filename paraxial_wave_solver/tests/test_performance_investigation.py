@@ -2,6 +2,7 @@
 
 import importlib.util
 from pathlib import Path
+from types import ModuleType
 
 import numpy as np
 import pytest
@@ -11,7 +12,7 @@ from scipy.linalg import eigh
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
 
 
-def load(name):
+def load(name: str) -> ModuleType:
   spec = importlib.util.spec_from_file_location(name, EXAMPLES / f"{name}.py")
   module = importlib.util.module_from_spec(spec)
   spec.loader.exec_module(module)
@@ -19,7 +20,7 @@ def load(name):
 
 
 @pytest.mark.parametrize("method", ["etdrk4", "fd_rk4", "lanczos"])
-def test_separable_reference_matches_full_2d(method):
+def test_separable_reference_matches_full_2d(method: str) -> None:
   n = 6
   initial, (vx, vy), exact, _ = load(
     "performance_investigation"
@@ -45,7 +46,7 @@ def test_separable_reference_matches_full_2d(method):
     )
   else:
 
-    def rhs(z, flat):
+    def rhs(z: float, flat: np.ndarray) -> np.ndarray:
       f = flat.reshape(n, n)
       index = vx[:, None] * np.cos(z) + vy[None, :] * np.cos(1.3 * z)
       return (
@@ -64,7 +65,7 @@ def test_separable_reference_matches_full_2d(method):
 @pytest.mark.parametrize(
   "precision,dtype", [(32, "complex64"), (64, "complex128")]
 )
-def test_measure_checks_actual_dtype(precision, dtype):
+def test_measure_checks_actual_dtype(precision: int, dtype: str) -> None:
   row = load("performance_investigation").measure(
     "etdrk4", 8, 32, precision, repeats=1
   )
@@ -75,12 +76,12 @@ def test_measure_checks_actual_dtype(precision, dtype):
   assert row["median_seconds"] > 0
 
 
-def test_pade_fp32_is_explicitly_unsupported():
+def test_pade_fp32_is_explicitly_unsupported() -> None:
   row = load("performance_investigation").measure("pade", 8, 8, 32)
   assert row["status"].startswith("unsupported")
 
 
-def test_investigation_fourth_order_reference_is_resolved():
+def test_investigation_fourth_order_reference_is_resolved() -> None:
   benchmark = load("performance_investigation")
   rows = [
     benchmark.measure("etdrk4", 16, nz, 64, repeats=1) for nz in (4, 8, 16)

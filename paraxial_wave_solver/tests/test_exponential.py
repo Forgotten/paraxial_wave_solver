@@ -2,11 +2,13 @@
 
 import dataclasses
 import math
+from typing import Any
 
 import jax
 import jax.numpy as jnp
 import numpy as np
 import pytest
+from jax.typing import DTypeLike
 from scipy.linalg import expm
 
 from paraxial_wave_solver import PMLConfig, SimulationConfig, SolverConfig
@@ -22,7 +24,11 @@ ETD = SolverConfig(method='spectral', stepper='etdrk4')
 
 @pytest.mark.parametrize('dtype,tolerance', [(jnp.complex64, 1e-6),
                                            (jnp.complex128, 1e-12)])
-def test_phi_functions_against_augmented_matrix(dtype, tolerance, x64):
+def test_phi_functions_against_augmented_matrix(
+  dtype: DTypeLike,
+  tolerance: float,
+  x64: None,
+) -> None:
   values = np.array([0, 1e-12j, -1e-4j, -0.99j, -1.01j, -3j, -100j])
   actual = phi_functions(jnp.asarray(values, dtype=dtype))
   for i, value in enumerate(values):
@@ -36,7 +42,7 @@ def test_phi_functions_against_augmented_matrix(dtype, tolerance, x64):
   assert derivative == pytest.approx([1/2, 1/6, 1/24], rel=1e-7, abs=1e-12)
 
 
-def test_vacuum_exact_beyond_rk4_stability_limit(x64):
+def test_vacuum_exact_beyond_rk4_stability_limit(x64: None) -> None:
   sim = SimulationConfig(8, 8, .1, .1, 1., 3, 1.)
   psi = jnp.exp(2j*jnp.pi*3*jnp.arange(8)[:, None]/8)*jnp.ones((1, 8))
   out, _ = ParaxialWaveSolver(sim, ETD, NO_PML).solve(psi)
@@ -48,7 +54,11 @@ def test_vacuum_exact_beyond_rk4_stability_limit(x64):
 
 @pytest.mark.parametrize('kerr,absorber', [(False, False), (True, False),
                                          (True, True)])
-def test_fourth_order_with_range_variation_and_absorption(kerr, absorber, x64):
+def test_fourth_order_with_range_variation_and_absorption(
+  kerr: bool,
+  absorber: bool,
+  x64: None,
+) -> None:
   n, length = 6, .8
   base = SimulationConfig(n, n, 1., 1., .1, 8, 1., n2=.03 if kerr else 0.)
   x = np.arange(n)[:, None]
@@ -59,7 +69,7 @@ def test_fourth_order_with_range_variation_and_absorption(kerr, absorber, x64):
   q = 2*np.pi*np.fft.fftfreq(n)
   symbol = -(q[:, None]**2 + q[None, :]**2)
 
-  def rhs(z, flat):
+  def rhs(z: float, flat: np.ndarray) -> np.ndarray:
     field = flat.reshape(n, n)
     lap = np.fft.ifft2(symbol*np.fft.fft2(field))
     index = medium*np.cos(z) + .01j + base.n2*np.abs(field)**2
@@ -82,7 +92,7 @@ def test_fourth_order_with_range_variation_and_absorption(kerr, absorber, x64):
   assert np.all(np.log2(np.array(errors[:-1])/errors[1:]) > 3.7), errors
 
 
-def test_zero_diffraction_recovers_rk4(x64):
+def test_zero_diffraction_recovers_rk4(x64: None) -> None:
   sim = SimulationConfig(4, 4, 1., 1., .1, 1, 1.)
   solver = ParaxialWaveSolver(sim, ETD, NO_PML, lambda z, m: m)
   psi = jnp.ones((4, 4), dtype=complex)
@@ -93,13 +103,13 @@ def test_zero_diffraction_recovers_rk4(x64):
   assert out == pytest.approx(psi*expected, rel=1e-7, abs=1e-12)
 
 
-def test_gradient_overrides_history_and_batching(x64):
+def test_gradient_overrides_history_and_batching(x64: None) -> None:
   sim = SimulationConfig(8, 8, 1., 1., .1, 4, 1., n2=.02)
   solver = ParaxialWaveSolver(sim, ETD, NO_PML, lambda z, m: m*(1+z))
   psi = (1+.2*jnp.cos(2*jnp.pi*jnp.arange(8)[:, None]/8))*jnp.ones((1, 8))
   psi = psi.astype(complex)
 
-  def objective(a):
+  def objective(a: float | jax.Array) -> jax.Array:
     ops = solver.build_operators({'k0': a*sim.k0, 'n0': a, 'dz': a*sim.dz})
     out, zs = solver.solve(psi, medium=.1*a, operators=ops, save_every=2,
                            observable_fn=lambda f, z: z)
@@ -123,12 +133,12 @@ def test_gradient_overrides_history_and_batching(x64):
                                    dict(propagator='wide_angle'),
                                    dict(splitting_order=4),
                                    dict(dealias=True)])
-def test_unsupported_etd_combinations(kwargs):
+def test_unsupported_etd_combinations(kwargs: dict[str, Any]) -> None:
   with pytest.raises(ValueError):
     SolverConfig(**{'method': 'spectral', 'stepper': 'etdrk4', **kwargs})
 
 
-def test_etd_rejects_stretching():
+def test_etd_rejects_stretching() -> None:
   sim = SimulationConfig(8, 8, 1., 1., .1, 1, 1.)
   with pytest.raises(ValueError, match='stretching'):
     ParaxialWaveSolver(
@@ -136,7 +146,7 @@ def test_etd_rejects_stretching():
     )
 
 
-def test_default_precision_with_complex_index():
+def test_default_precision_with_complex_index() -> None:
   sim = SimulationConfig(8, 8, 1., 1., .01, 20, 1.)
   solver = ParaxialWaveSolver(sim, ETD, NO_PML, lambda z, m: .1+.02j)
   psi = jnp.ones((8, 8), dtype=jnp.complex64)
@@ -146,13 +156,13 @@ def test_default_precision_with_complex_index():
 
 
 @pytest.mark.parametrize('name', ['k0', 'n0', 'dz'])
-def test_parameter_override_matches_fresh_solver(name, x64):
+def test_parameter_override_matches_fresh_solver(name: str, x64: None) -> None:
   sim = SimulationConfig(8, 8, 1., 1., .05, 4, 1., n2=.02)
   updated = {'k0': dataclasses.replace(sim, wavelength=.8),
              'n0': dataclasses.replace(sim, n0=1.3),
              'dz': dataclasses.replace(sim, dz=.08)}[name]
 
-  def medium(z, m):
+  def medium(z: jax.Array, m: jax.Array) -> jax.Array:
     return m*(1+z)
 
   solver = ParaxialWaveSolver(sim, ETD, NO_PML, medium)
@@ -164,13 +174,13 @@ def test_parameter_override_matches_fresh_solver(name, x64):
   assert out == pytest.approx(expected, rel=1e-7, abs=1e-12)
 
 
-def test_initial_field_gradient_and_checkpoint(x64):
+def test_initial_field_gradient_and_checkpoint(x64: None) -> None:
   sim = SimulationConfig(8, 8, 1., 1., .05, 8, 1., n2=.03)
   solver = ParaxialWaveSolver(sim, ETD, PMLConfig(1, 1, .1))
   psi = jnp.ones((8, 8), dtype=complex)
   direction = jax.random.normal(jax.random.PRNGKey(3), (8, 8))*(1+.3j)
 
-  def objective(field, checkpoint):
+  def objective(field: jax.Array, checkpoint: bool) -> jax.Array:
     out, _ = solver.solve(field, return_history=False, checkpoint=checkpoint)
     return jnp.real(out[2, 3])
 
@@ -185,7 +195,10 @@ def test_initial_field_gradient_and_checkpoint(x64):
 
 
 @pytest.mark.parametrize('checkpoint', [False, True])
-def test_fourier_carry_matches_physical_steps(checkpoint, x64):
+def test_fourier_carry_matches_physical_steps(
+  checkpoint: bool,
+  x64: None,
+) -> None:
   sim = SimulationConfig(6, 6, 1., 1., .05, 8, 1., n2=.03)
   solver = ParaxialWaveSolver(sim, ETD, PMLConfig(1, 1, .2),
                              lambda z, m: m*jnp.cos(z))

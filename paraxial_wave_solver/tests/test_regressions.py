@@ -15,7 +15,10 @@ NO_PML = PMLConfig(0, 0, 0.0)
 
 
 @pytest.mark.parametrize('absorption', [-0.01, 0.0, 0.03])
-def test_kerr_with_complex_index_exact_local_flow(absorption, x64):
+def test_kerr_with_complex_index_exact_local_flow(
+  absorption: float,
+  x64: None,
+) -> None:
   sim = SimulationConfig(8, 8, 1., 1., 0.2, 5, 1., n2=0.07)
   solver = ParaxialWaveSolver(
     sim, SolverConfig(method='spectral', stepper='split_step'), NO_PML,
@@ -34,10 +37,13 @@ def test_kerr_with_complex_index_exact_local_flow(absorption, x64):
 
 
 @pytest.mark.parametrize('stepper', ['split_step', 'rk4', 'crank_nicolson'])
-def test_overrides_match_fresh_solver_in_z_dependent_medium(stepper, x64):
+def test_overrides_match_fresh_solver_in_z_dependent_medium(
+  stepper: str,
+  x64: None,
+) -> None:
   sim = SimulationConfig(8, 8, 1., 1., 0.02, 4, 1.)
   config = SolverConfig(method='spectral', stepper=stepper, linear_rtol=1e-11)
-  def medium_fn(z, m):
+  def medium_fn(z: jax.Array, m: jax.Array) -> jax.Array:
     return m * (1 + z)
   solver = ParaxialWaveSolver(sim, config, NO_PML, medium_fn)
   new = dataclasses.replace(sim, wavelength=0.8, n0=1.2, dz=0.03)
@@ -51,7 +57,7 @@ def test_overrides_match_fresh_solver_in_z_dependent_medium(stepper, x64):
   assert zs == pytest.approx(0.4+new.dz*np.arange(new.nz), rel=1e-7, abs=1e-12)
 
 
-def test_wide_angle_optical_phase_survives_float32():
+def test_wide_angle_optical_phase_survives_float32() -> None:
   sim = SimulationConfig(8, 8, 0.01, 0.01, 100., 1, 632.8e-9)
   solver = ParaxialWaveSolver(
     sim, SolverConfig(method='spectral', stepper='split_step',
@@ -65,13 +71,13 @@ def test_wide_angle_optical_phase_survives_float32():
   )
 
 
-def test_unsafe_wide_angle_composition_is_rejected():
+def test_unsafe_wide_angle_composition_is_rejected() -> None:
   with pytest.raises(ValueError, match='evanescent'):
     SolverConfig(method='spectral', stepper='split_step',
                  propagator='wide_angle', splitting_order=4)
 
 
-def test_order_zero_pml_leaves_interior_untouched():
+def test_order_zero_pml_leaves_interior_untouched() -> None:
   sim = SimulationConfig(16, 16, 1., 1., 0.1, 2, 1.)
   profile = generate_pml_profile(sim, PMLConfig(3, 3, 2., order=0)).sigma
   assert jnp.all(profile[3:13, 3:13] == 0)

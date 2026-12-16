@@ -27,7 +27,10 @@ CORRELATION_LENGTH = 2e-3
 STRENGTH = 2e-6
 
 
-def _turbulence_solver(nx=32, nz=8):
+def _turbulence_solver(
+  nx: int = 32,
+  nz: int = 8,
+) -> tuple[ParaxialWaveSolver, SimulationConfig, jax.Array]:
   """Returns a small solver whose medium argument is a PRNG key."""
   sim_config = SimulationConfig(
     nx=nx, ny=nx, dx=4e-4, dy=4e-4, dz=2.5e-2, nz=nz,
@@ -36,7 +39,7 @@ def _turbulence_solver(nx=32, nz=8):
   solver_config = SolverConfig(method='spectral', stepper='split_step')
   pml_config = PMLConfig(width_x=4, width_y=4, strength=2.0)
 
-  def delta_n_fn(z, key):
+  def delta_n_fn(z: jax.Array, key: jax.Array) -> jax.Array:
     step = jnp.floor(z / sim_config.dz).astype(int)
     return phase_screen(
       jax.random.fold_in(key, step), sim_config, CORRELATION_LENGTH, STRENGTH
@@ -52,7 +55,7 @@ def _turbulence_solver(nx=32, nz=8):
 # The driver is a pure reorganization of work.
 # --------------------------------------------------------------------------
 
-def test_ensemble_matches_serial_loop(x64):
+def test_ensemble_matches_serial_loop(x64: None) -> None:
   """The driver reproduces a Python loop over the same keys, realization by
   realization."""
   solver, _, psi_0 = _turbulence_solver()
@@ -68,7 +71,10 @@ def test_ensemble_matches_serial_loop(x64):
 
 
 @pytest.mark.parametrize('chunk_size', [1, 2, 3, 4, 8, 16])
-def test_chunk_size_does_not_change_results(chunk_size, x64):
+def test_chunk_size_does_not_change_results(
+  chunk_size: int,
+  x64: None,
+) -> None:
   """chunk_size is a memory control, so every value gives the same fields."""
   solver, _, psi_0 = _turbulence_solver()
   keys = jax.random.split(jax.random.PRNGKey(1), 8)
@@ -83,7 +89,11 @@ def test_chunk_size_does_not_change_results(chunk_size, x64):
 @pytest.mark.parametrize(
   'n_realizations,chunk_size', [(10, 4), (7, 3), (5, 8), (1, 1), (9, 2)]
 )
-def test_ragged_ensemble_is_trimmed(n_realizations, chunk_size, x64):
+def test_ragged_ensemble_is_trimmed(
+  n_realizations: int,
+  chunk_size: int,
+  x64: None,
+) -> None:
   """A ragged final chunk is padded internally, never returned."""
   solver, _, psi_0 = _turbulence_solver()
   keys = jax.random.split(jax.random.PRNGKey(2), n_realizations)
@@ -97,7 +107,7 @@ def test_ragged_ensemble_is_trimmed(n_realizations, chunk_size, x64):
   assert fields == pytest.approx(serial, rel=1e-5, abs=1e-12)
 
 
-def test_distinct_keys_give_distinct_fields():
+def test_distinct_keys_give_distinct_fields() -> None:
   """Each realization sees its own medium, not a shared one."""
   solver, _, psi_0 = _turbulence_solver()
   keys = jax.random.split(jax.random.PRNGKey(3), 4)
@@ -109,7 +119,7 @@ def test_distinct_keys_give_distinct_fields():
       assert fields[i] != pytest.approx(fields[j], rel=1e-5, abs=1e-8)
 
 
-def test_typed_prng_keys_are_accepted():
+def test_typed_prng_keys_are_accepted() -> None:
   """Both raw uint32 and typed PRNG keys index realizations."""
   solver, _, psi_0 = _turbulence_solver()
   typed = jax.random.split(jax.random.key(4), 4)
@@ -124,7 +134,7 @@ def test_typed_prng_keys_are_accepted():
 # Memory.
 # --------------------------------------------------------------------------
 
-def test_ensemble_peak_memory_is_flat_in_n():
+def test_ensemble_peak_memory_is_flat_in_n() -> None:
   """At fixed chunk_size, compiled scratch does not grow with the ensemble.
 
   This is the property that distinguishes `lax.map` over chunks from a plain
@@ -134,7 +144,7 @@ def test_ensemble_peak_memory_is_flat_in_n():
   """
   solver, _, psi_0 = _turbulence_solver(nx=64, nz=8)
 
-  def temp_bytes(n_realizations):
+  def temp_bytes(n_realizations: int) -> int:
     keys = jax.random.split(jax.random.PRNGKey(5), n_realizations)
     fn = jax.jit(
       lambda k: ensemble_solve(solver, psi_0, k, chunk_size=2)[0]
@@ -153,7 +163,7 @@ def test_ensemble_peak_memory_is_flat_in_n():
 # Composition with the rest of the package.
 # --------------------------------------------------------------------------
 
-def test_ensemble_is_jittable_and_differentiable(x64):
+def test_ensemble_is_jittable_and_differentiable(x64: None) -> None:
   """grad flows through the driver, with a value fixed by linearity.
 
   The solver is linear in psi_0 and the objective is quadratic in it, so
@@ -164,7 +174,7 @@ def test_ensemble_is_jittable_and_differentiable(x64):
   keys = jax.random.split(jax.random.PRNGKey(6), 4)
 
   @jax.jit
-  def objective(amplitude):
+  def objective(amplitude: jax.Array) -> jax.Array:
     fields, _ = ensemble_solve(
       solver, amplitude * psi_0, keys, chunk_size=2
     )
@@ -177,7 +187,7 @@ def test_ensemble_is_jittable_and_differentiable(x64):
   assert gradient == pytest.approx(expected, rel=1e-8, abs=1e-8)
 
 
-def test_ensemble_with_observable_fn(x64):
+def test_ensemble_with_observable_fn(x64: None) -> None:
   """An observable collapses each realization to numbers, not fields."""
   solver, sim_config, psi_0 = _turbulence_solver(nz=8)
   keys = jax.random.split(jax.random.PRNGKey(7), 6)
@@ -204,7 +214,7 @@ def test_ensemble_with_observable_fn(x64):
   assert history == pytest.approx(serial, rel=1e-5, abs=1e-12)
 
 
-def test_ensemble_history_of_fields_has_a_realization_axis(x64):
+def test_ensemble_history_of_fields_has_a_realization_axis(x64: None) -> None:
   """With return_history and no observable, histories stack per realization."""
   solver, _, psi_0 = _turbulence_solver(nz=8)
   keys = jax.random.split(jax.random.PRNGKey(8), 3)
@@ -220,7 +230,7 @@ def test_ensemble_history_of_fields_has_a_realization_axis(x64):
 # Rejected inputs.
 # --------------------------------------------------------------------------
 
-def test_empty_ensemble_is_rejected():
+def test_empty_ensemble_is_rejected() -> None:
   solver, _, psi_0 = _turbulence_solver()
   keys = jax.random.split(jax.random.PRNGKey(9), 1)[:0]
 
@@ -229,7 +239,7 @@ def test_empty_ensemble_is_rejected():
 
 
 @pytest.mark.parametrize('chunk_size', [0, -1])
-def test_non_positive_chunk_size_is_rejected(chunk_size):
+def test_non_positive_chunk_size_is_rejected(chunk_size: int) -> None:
   solver, _, psi_0 = _turbulence_solver()
   keys = jax.random.split(jax.random.PRNGKey(10), 4)
 
@@ -237,7 +247,7 @@ def test_non_positive_chunk_size_is_rejected(chunk_size):
     ensemble_solve(solver, psi_0, keys, chunk_size=chunk_size)
 
 
-def test_donation_is_rejected():
+def test_donation_is_rejected() -> None:
   """psi_0 is shared across realizations, so donating it is a correctness bug
   rather than an optimization."""
   solver, _, psi_0 = _turbulence_solver()
@@ -251,7 +261,7 @@ def test_donation_is_rejected():
 # Bootstrap standard error.
 # --------------------------------------------------------------------------
 
-def test_bootstrap_recovers_the_standard_error_of_a_mean(x64):
+def test_bootstrap_recovers_the_standard_error_of_a_mean(x64: None) -> None:
   """For the mean of normal samples the standard error is sigma / sqrt(n).
 
   The bootstrap has no knowledge of that formula, so reproducing it is a real
@@ -271,11 +281,11 @@ def test_bootstrap_recovers_the_standard_error_of_a_mean(x64):
   assert float(error) == pytest.approx(expected, rel=0.15)
 
 
-def test_bootstrap_error_shrinks_as_one_over_sqrt_n(x64):
+def test_bootstrap_error_shrinks_as_one_over_sqrt_n(x64: None) -> None:
   """Quadrupling the ensemble halves the standard error."""
   key = jax.random.PRNGKey(2)
 
-  def error_at(n_realizations):
+  def error_at(n_realizations: int) -> float:
     samples = jax.random.normal(key, (n_realizations,))
     return float(ensemble_standard_error(
       samples, jnp.mean, jax.random.PRNGKey(3), n_resamples=600
@@ -287,7 +297,7 @@ def test_bootstrap_error_shrinks_as_one_over_sqrt_n(x64):
   assert large / small == pytest.approx(0.5, rel=0.15)
 
 
-def test_bootstrap_handles_a_pytree_valued_statistic(x64):
+def test_bootstrap_handles_a_pytree_valued_statistic(x64: None) -> None:
   """A statistic returning a dict gets an error per entry, elementwise."""
   solver, sim_config, psi_0 = _turbulence_solver()
   keys = jax.random.split(jax.random.PRNGKey(4), 12)
@@ -306,7 +316,7 @@ def test_bootstrap_handles_a_pytree_valued_statistic(x64):
   assert float(errors['wander_x']) > 0.0
 
 
-def test_bootstrap_is_deterministic_in_its_key(x64):
+def test_bootstrap_is_deterministic_in_its_key(x64: None) -> None:
   """The same key gives the same standard error; a different one does not."""
   samples = jax.random.normal(jax.random.PRNGKey(6), (200,))
 
@@ -325,7 +335,10 @@ def test_bootstrap_is_deterministic_in_its_key(x64):
 
 
 @pytest.mark.parametrize('chunk_size', [1, 4, 16, None])
-def test_bootstrap_chunk_size_does_not_change_the_result(chunk_size, x64):
+def test_bootstrap_chunk_size_does_not_change_the_result(
+  chunk_size: int | None,
+  x64: None,
+) -> None:
   """Chunking resamples is a memory control, not a change of estimator."""
   samples = jax.random.normal(jax.random.PRNGKey(9), (120,))
 
@@ -340,7 +353,7 @@ def test_bootstrap_chunk_size_does_not_change_the_result(chunk_size, x64):
   assert float(chunked) == pytest.approx(float(reference), rel=1e-12)
 
 
-def test_bootstrap_of_a_degenerate_ensemble_is_zero(x64):
+def test_bootstrap_of_a_degenerate_ensemble_is_zero(x64: None) -> None:
   """Identical realizations cannot be resampled into disagreement."""
   samples = jnp.full((32,), 2.5)
 

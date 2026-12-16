@@ -15,11 +15,15 @@ commutes with neither the Laplacian nor itself at different planes.
 import dataclasses
 import functools
 import warnings
+from collections.abc import Callable
+from typing import Any
 
 import jax
 import jax.numpy as jnp
 import numpy as np
+import numpy.typing as npt
 import pytest
+from jax.typing import DTypeLike
 from scipy.integrate import solve_ivp
 
 import paraxial_wave_solver as pws
@@ -49,20 +53,23 @@ SYMMETRIC = ['split_step', 'crank_nicolson', 'magnus4', 'gauss4', 'lanczos']
 NO_PML = pws.PMLConfig(0, 0, 0.0)
 
 
-def _grid(nx=6, ny=4, nz=8):
+def _grid(nx: int = 6, ny: int = 4, nz: int = 8) -> pws.SimulationConfig:
   return pws.SimulationConfig(
     nx=nx, ny=ny, dx=DX, dy=DY, dz=LENGTH / nz, nz=nz,
     wavelength=WAVELENGTH, n0=N0,
   )
 
 
-def _coordinates(nx, ny):
+def _coordinates(
+  nx: int,
+  ny: int,
+) -> tuple[np.ndarray, np.ndarray, float, float]:
   x = np.arange(nx)[:, None] * DX
   y = np.arange(ny)[None, :] * DY
   return x, y, nx * DX, ny * DY
 
 
-def _medium(nx=6, ny=4):
+def _medium(nx: int = 6, ny: int = 4) -> np.ndarray:
   """Returns a real index amplitude that is asymmetric in x and y."""
   x, y, lx, ly = _coordinates(nx, ny)
   return (0.05 * np.cos(2 * np.pi * x / lx)
@@ -70,7 +77,7 @@ def _medium(nx=6, ny=4):
           + 0.02 * np.cos(2 * np.pi * (x / lx + 2 * y / ly)))
 
 
-def _initial_field(nx=6, ny=4):
+def _initial_field(nx: int = 6, ny: int = 4) -> np.ndarray:
   x, y, lx, ly = _coordinates(nx, ny)
   return ((1 + 0.3 * np.cos(2 * np.pi * x / lx)
            + 0.2j * np.sin(2 * np.pi * y / ly)
@@ -78,13 +85,13 @@ def _initial_field(nx=6, ny=4):
           * np.ones((nx, ny)))
 
 
-def _random_field(seed, nx=6, ny=4):
+def _random_field(seed: int, nx: int = 6, ny: int = 4) -> jax.Array:
   rng = np.random.default_rng(seed)
   return jnp.asarray(rng.normal(size=(nx, ny))
                      + 1j * rng.normal(size=(nx, ny)))
 
 
-def _laplacian_matrix(nx, ny):
+def _laplacian_matrix(nx: int, ny: int) -> np.ndarray:
   """Returns the dense spectral Laplacian, built with numpy alone."""
   kx = 2 * np.pi * np.fft.fftfreq(nx, DX)[:, None]
   ky = 2 * np.pi * np.fft.fftfreq(ny, DY)[None, :]
@@ -95,7 +102,7 @@ def _laplacian_matrix(nx, ny):
 
 
 @functools.cache
-def _paraxial_reference(nx, ny, absorption):
+def _paraxial_reference(nx: int, ny: int, absorption: complex) -> np.ndarray:
   """Integrates the semidiscrete paraxial equation with DOP853.
 
   The right-hand side is the documented equation,
@@ -107,7 +114,7 @@ def _paraxial_reference(nx, ny, absorption):
   k0 = 2 * np.pi / WAVELENGTH
   k = k0 * N0
 
-  def rhs(z, field):
+  def rhs(z: float, field: np.ndarray) -> np.ndarray:
     index = amplitude * np.cos(2 * z) + absorption
     return 1j * laplacian @ field / (2 * k) + 1j * k0 * index * field
 
@@ -119,7 +126,7 @@ def _paraxial_reference(nx, ny, absorption):
 
 
 @functools.cache
-def _full_index_reference(nx, ny):
+def _full_index_reference(nx: int, ny: int) -> np.ndarray:
   """Integrates dpsi/dz = i (sqrt(H(z)) - k) psi with DOP853.
 
   H = L + k0^2 (n0 + delta_n)^2 is real symmetric, and its square root
@@ -131,13 +138,13 @@ def _full_index_reference(nx, ny):
   k0 = 2 * np.pi / WAVELENGTH
   k = k0 * N0
 
-  def root(z):
+  def root(z: float) -> np.ndarray:
     index = N0 + amplitude * np.cos(2 * z)
     values, vectors = np.linalg.eigh(laplacian + np.diag(k0**2 * index**2))
     assert values.min() > 0
     return (vectors * np.sqrt(values)) @ vectors.T
 
-  def rhs(z, field):
+  def rhs(z: float, field: np.ndarray) -> np.ndarray:
     return 1j * (root(z) @ field - k * field)
 
   result = solve_ivp(
@@ -147,7 +154,7 @@ def _full_index_reference(nx, ny):
   return result.y[:, -1]
 
 
-def _config(stepper, **overrides):
+def _config(stepper: str, **overrides: Any) -> pws.SolverConfig:
   options = dict(
     method='spectral', stepper=stepper, linear_rtol=1e-13,
     linear_restart=32, krylov_rtol=1e-13,
@@ -160,7 +167,13 @@ def _config(stepper, **overrides):
   return pws.SolverConfig(**options)
 
 
-def _solver(stepper, sim, delta_n_fn, pml=NO_PML, **overrides):
+def _solver(
+  stepper: str,
+  sim: pws.SimulationConfig,
+  delta_n_fn: Callable[..., jax.Array] | None,
+  pml: pws.PMLConfig = NO_PML,
+  **overrides: Any,
+) -> pws.ParaxialWaveSolver:
   with warnings.catch_warnings():
     warnings.simplefilter('ignore', RuntimeWarning)
     return pws.ParaxialWaveSolver(
@@ -168,20 +181,28 @@ def _solver(stepper, sim, delta_n_fn, pml=NO_PML, **overrides):
     )
 
 
-def _range_dependent(z, amplitude):
+def _range_dependent(z: jax.Array, amplitude: jax.Array) -> jax.Array:
   return amplitude * jnp.cos(2.0 * z)
 
 
-def _final(solver, psi, medium, **kwargs):
+def _final(
+  solver: pws.ParaxialWaveSolver,
+  psi: jax.Array,
+  medium: jax.Array | None,
+  **kwargs: Any,
+) -> jax.Array:
   return solver.solve(psi, medium=medium, return_history=False, **kwargs)[0]
 
 
-def _relative_error(actual, expected):
+def _relative_error(
+  actual: np.ndarray | jax.Array,
+  expected: np.ndarray,
+) -> np.floating:
   actual = np.asarray(actual).ravel()
   return np.linalg.norm(actual - expected) / np.linalg.norm(expected)
 
 
-def _observed_rates(errors):
+def _observed_rates(errors: npt.ArrayLike) -> np.ndarray:
   errors = np.asarray(errors)
   return np.log2(errors[:-1] / errors[1:])
 
@@ -194,8 +215,12 @@ def _observed_rates(errors):
 @pytest.mark.parametrize('absorption', [0.0, 0.01j], ids=['real', 'complex'])
 @pytest.mark.parametrize('stepper,order', PARAXIAL)
 def test_paraxial_steppers_converge_at_their_order(
-  stepper, order, absorption, shape, x64,
-):
+  stepper: str,
+  order: int,
+  absorption: complex,
+  shape: tuple[int, ...],
+  x64: None,
+) -> None:
   """Every paraxial stepper converges to one reference at its order.
 
   The odd grid has no unpaired Nyquist mode, so the even and odd cases
@@ -206,7 +231,7 @@ def test_paraxial_steppers_converge_at_their_order(
   psi = jnp.asarray(_initial_field(nx, ny))
   amplitude = jnp.asarray(_medium(nx, ny))
 
-  def delta_n_fn(z, medium):
+  def delta_n_fn(z: jax.Array, medium: jax.Array) -> jax.Array:
     return medium * jnp.cos(2.0 * z) + absorption
 
   errors = []
@@ -220,7 +245,10 @@ def test_paraxial_steppers_converge_at_their_order(
 
 
 @pytest.mark.parametrize('stepper', FULL_INDEX)
-def test_full_index_steppers_converge_at_second_order(stepper, x64):
+def test_full_index_steppers_converge_at_second_order(
+  stepper: str,
+  x64: None,
+) -> None:
   """Both full-index steppers freeze the medium at the step midpoint.
 
   That makes them second order in z for a range-dependent medium, even
@@ -245,7 +273,10 @@ def test_full_index_steppers_converge_at_second_order(stepper, x64):
 # --------------------------------------------------------------------------
 
 @pytest.mark.parametrize('stepper', ALL_STEPPERS)
-def test_propagation_is_linear_in_the_initial_field(stepper, x64):
+def test_propagation_is_linear_in_the_initial_field(
+  stepper: str,
+  x64: None,
+) -> None:
   """Superposition holds, so no stepper carries hidden field state."""
   solver = _solver(stepper, _grid(), _range_dependent)
   amplitude = jnp.asarray(_medium())
@@ -260,7 +291,10 @@ def test_propagation_is_linear_in_the_initial_field(stepper, x64):
 
 
 @pytest.mark.parametrize('stepper', ALL_STEPPERS)
-def test_propagation_commutes_with_translation(stepper, x64):
+def test_propagation_commutes_with_translation(
+  stepper: str,
+  x64: None,
+) -> None:
   """Shifting the field and the medium together shifts the output.
 
   Rolling both by different amounts along x and y catches any
@@ -271,7 +305,7 @@ def test_propagation_commutes_with_translation(stepper, x64):
   psi = _random_field(2)
   shift = (2, 1)
 
-  def roll(array):
+  def roll(array: jax.Array) -> jax.Array:
     return jnp.roll(array, shift, axis=(0, 1))
 
   shifted = _final(solver, roll(psi), roll(amplitude))
@@ -282,7 +316,7 @@ def test_propagation_commutes_with_translation(stepper, x64):
 
 
 @pytest.mark.parametrize('stepper', ALL_STEPPERS)
-def test_propagation_commutes_with_reflection(stepper, x64):
+def test_propagation_commutes_with_reflection(stepper: str, x64: None) -> None:
   """Mirroring x -> -x on the periodic grid commutes with propagation.
 
   This fails for a stencil that is not centred, or for a wavenumber
@@ -292,7 +326,7 @@ def test_propagation_commutes_with_reflection(stepper, x64):
   amplitude = jnp.asarray(_medium())
   psi = _random_field(3)
 
-  def mirror(array):
+  def mirror(array: jax.Array) -> jax.Array:
     return jnp.roll(array[::-1, :], 1, axis=0)
 
   mirrored = _final(solver, mirror(psi), mirror(amplitude))
@@ -303,7 +337,7 @@ def test_propagation_commutes_with_reflection(stepper, x64):
 
 
 @pytest.mark.parametrize('stepper', ALL_STEPPERS)
-def test_chained_solves_match_one_run(stepper, x64):
+def test_chained_solves_match_one_run(stepper: str, x64: None) -> None:
   """Two half-range solves joined through z_0 equal one full solve.
 
   The medium depends on z, so a kernel that placed its internal stage
@@ -325,7 +359,7 @@ def test_chained_solves_match_one_run(stepper, x64):
 
 
 @pytest.mark.parametrize('stepper', ALL_STEPPERS)
-def test_save_every_subsamples_the_history(stepper, x64):
+def test_save_every_subsamples_the_history(stepper: str, x64: None) -> None:
   """A sparser history is a subsample of the dense one, step for step."""
   solver = _solver(stepper, _grid(), _range_dependent)
   amplitude = jnp.asarray(_medium())
@@ -340,7 +374,7 @@ def test_save_every_subsamples_the_history(stepper, x64):
 
 
 @pytest.mark.parametrize('stepper', SYMMETRIC)
-def test_symmetric_steppers_are_reversible(stepper, x64):
+def test_symmetric_steppers_are_reversible(stepper: str, x64: None) -> None:
   """Propagating the conjugated output recovers the conjugated input.
 
   For a real, z-independent index the generator is real symmetric, so
@@ -360,7 +394,7 @@ def test_symmetric_steppers_are_reversible(stepper, x64):
 
 
 @pytest.mark.parametrize('stepper', SYMMETRIC)
-def test_symmetric_steppers_conserve_norm(stepper, x64):
+def test_symmetric_steppers_conserve_norm(stepper: str, x64: None) -> None:
   """A real index without absorber gives a unitary step."""
   solver = _solver(stepper, _grid(), _range_dependent)
   amplitude = jnp.asarray(_medium())
@@ -374,7 +408,10 @@ def test_symmetric_steppers_conserve_norm(stepper, x64):
 
 
 @pytest.mark.parametrize('stepper', ['split_step', 'magnus4'])
-def test_uniform_index_is_an_exact_global_factor(stepper, x64):
+def test_uniform_index_is_an_exact_global_factor(
+  stepper: str,
+  x64: None,
+) -> None:
   """A constant complex index multiplies the vacuum solution exactly.
 
   A constant potential commutes with diffraction, and both steppers
@@ -396,7 +433,7 @@ def test_uniform_index_is_an_exact_global_factor(stepper, x64):
 
 
 @pytest.mark.parametrize('stepper', [name for name, _ in PARAXIAL])
-def test_absorbing_boundary_never_adds_power(stepper, x64):
+def test_absorbing_boundary_never_adds_power(stepper: str, x64: None) -> None:
   """With a real index, power is non-increasing at every saved plane."""
   sim = dataclasses.replace(_grid(16, 12, 10), dz=0.1)
   x, y, lx, ly = _coordinates(16, 12)
@@ -419,7 +456,10 @@ def test_absorbing_boundary_never_adds_power(stepper, x64):
 # --------------------------------------------------------------------------
 
 @pytest.mark.parametrize('stepper', ALL_STEPPERS)
-def test_initial_field_gradient_matches_finite_differences(stepper, x64):
+def test_initial_field_gradient_matches_finite_differences(
+  stepper: str,
+  x64: None,
+) -> None:
   """Reverse mode agrees with a central difference along a direction.
 
   JAX returns the conjugate cotangent for a real objective of a complex
@@ -431,7 +471,7 @@ def test_initial_field_gradient_matches_finite_differences(stepper, x64):
   direction = _random_field(11)
   weights = jnp.asarray(np.random.default_rng(12).normal(size=(6, 4)))
 
-  def objective(field):
+  def objective(field: jax.Array) -> jax.Array:
     out = _final(solver, field, amplitude)
     return jnp.sum(weights * jnp.abs(out)**2)
 
@@ -445,7 +485,7 @@ def test_initial_field_gradient_matches_finite_differences(stepper, x64):
 
 
 @pytest.mark.parametrize('stepper', [s for s in ALL_STEPPERS if s != 'pade'])
-def test_float32_tracks_float64(stepper):
+def test_float32_tracks_float64(stepper: str) -> None:
   """Single precision stays within single-precision accuracy.
 
   The default solver tolerances are used: linear_rtol and krylov_rtol
@@ -456,7 +496,11 @@ def test_float32_tracks_float64(stepper):
   psi = _initial_field()
   overrides = dict(linear_rtol=1e-6, krylov_rtol=1e-6)
 
-  def run(enable_x64, real, complex_):
+  def run(
+    enable_x64: bool,
+    real: DTypeLike,
+    complex_: DTypeLike,
+  ) -> np.ndarray:
     previous = jax.config.jax_enable_x64
     jax.config.update('jax_enable_x64', enable_x64)
     try:

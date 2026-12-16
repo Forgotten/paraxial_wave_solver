@@ -5,6 +5,8 @@ Kerr term, complex refractive index, and dealiasing. Each also checks that the
 default configuration is unchanged, since all of these are opt-in.
 """
 
+from typing import Any
+
 import jax
 import jax.numpy as jnp
 import pytest
@@ -25,7 +27,7 @@ NO_PML = PMLConfig(width_x=0, width_y=0, strength=0.0)
 SPLIT = SolverConfig(method='spectral', stepper='split_step')
 
 
-def _gaussian(sim_config, width=2.0):
+def _gaussian(sim_config: SimulationConfig, width: float = 2.0) -> jax.Array:
   x = jnp.arange(sim_config.nx) * sim_config.dx
   y = jnp.arange(sim_config.ny) * sim_config.dy
   r2 = ((x[:, None] - sim_config.lx / 2)**2
@@ -33,7 +35,10 @@ def _gaussian(sim_config, width=2.0):
   return jnp.exp(-r2 / width**2).astype(complex)
 
 
-def _second_moment_width(sim_config, psi):
+def _second_moment_width(
+  sim_config: SimulationConfig,
+  psi: jax.Array,
+) -> float:
   """Returns the intensity-weighted RMS radius, a diffraction-free width."""
   x = jnp.arange(sim_config.nx) * sim_config.dx - sim_config.lx / 2
   y = jnp.arange(sim_config.ny) * sim_config.dy - sim_config.ly / 2
@@ -47,7 +52,7 @@ def _second_moment_width(sim_config, psi):
 # Backwards compatibility.
 # --------------------------------------------------------------------------
 
-def test_new_options_default_to_previous_behaviour():
+def test_new_options_default_to_previous_behaviour() -> None:
   """Every added field defaults to the scheme that shipped before them."""
   cfg = SolverConfig(method='spectral', stepper='split_step')
   assert cfg.splitting_order == 2
@@ -58,14 +63,14 @@ def test_new_options_default_to_previous_behaviour():
   ).n2 == 0.0
 
 
-def test_simulation_config_still_accepts_positional_n0():
+def test_simulation_config_still_accepts_positional_n0() -> None:
   """n2 was appended, so existing positional construction is unaffected."""
   cfg = SimulationConfig(8, 8, 0.1, 0.1, 0.1, 4, 1.0, 1.33)
   assert cfg.n0 == 1.33
   assert cfg.n2 == 0.0
 
 
-def test_splitting_order_two_matches_a_plain_strang_step():
+def test_splitting_order_two_matches_a_plain_strang_step() -> None:
   """Order 2 is a single Strang step, unchanged from the original kernel."""
   sim_config = SimulationConfig(
     nx=64, ny=64, dx=0.2, dy=0.2, dz=0.02, nz=20, wavelength=1.0
@@ -84,7 +89,7 @@ def test_splitting_order_two_matches_a_plain_strang_step():
 # Higher-order splitting.
 # --------------------------------------------------------------------------
 
-def test_splitting_weights_sum_to_one():
+def test_splitting_weights_sum_to_one() -> None:
   assert splitting_weights(2) == (1.0,)
   weights = splitting_weights(4)
   assert len(weights) == 3
@@ -93,31 +98,31 @@ def test_splitting_weights_sum_to_one():
   assert sum(weights) == pytest.approx(1.0, abs=1e-12)
 
 
-def test_splitting_weights_rejects_unknown_order():
+def test_splitting_weights_rejects_unknown_order() -> None:
   with pytest.raises(ValueError, match="Unsupported splitting_order"):
     splitting_weights(3)
 
 
-def test_yoshida_composition_is_fourth_order(x64):
+def test_yoshida_composition_is_fourth_order(x64: None) -> None:
   """Order 4 converges as dz**4 against an independently computed reference.
   """
   nx = ny = 64
   dx = dy = 0.2
   lz = 20.0
 
-  def delta_n_fn(z, medium):
+  def delta_n_fn(z: jax.Array, medium: None) -> jax.Array:
     x = jnp.arange(nx) * dx
     y = jnp.arange(ny) * dy
     return (0.5 * jnp.cos(x[:, None] * 0.8) * jnp.cos(y[None, :] * 0.8)
             * jnp.cos(0.3 * z))
 
-  def make(nz):
+  def make(nz: int) -> SimulationConfig:
     return SimulationConfig(nx=nx, ny=ny, dx=dx, dy=dy, dz=lz / nz, nz=nz,
                             wavelength=1.0)
 
   psi_0 = _gaussian(make(1))
 
-  def run(nz, order):
+  def run(nz: int, order: int) -> jax.Array:
     cfg = SolverConfig(method='spectral', stepper='split_step',
                        splitting_order=order)
     return ParaxialWaveSolver(make(nz), cfg, NO_PML, delta_n_fn).solve(
@@ -136,24 +141,24 @@ def test_yoshida_composition_is_fourth_order(x64):
     assert rate > 3.2, f"measured order {rate}, errors {errors}"
 
 
-def test_yoshida_beats_strang_at_the_same_step(x64):
+def test_yoshida_beats_strang_at_the_same_step(x64: None) -> None:
   """At a step where both are in their asymptotic regime, order 4 is ahead."""
   nx = ny = 64
   dx = dy = 0.2
   lz = 20.0
 
-  def delta_n_fn(z, medium):
+  def delta_n_fn(z: jax.Array, medium: None) -> jax.Array:
     x = jnp.arange(nx) * dx
     y = jnp.arange(ny) * dy
     return 0.5 * jnp.cos(x[:, None] * 0.8) * jnp.cos(y[None, :] * 0.8)
 
-  def make(nz):
+  def make(nz: int) -> SimulationConfig:
     return SimulationConfig(nx=nx, ny=ny, dx=dx, dy=dy, dz=lz / nz, nz=nz,
                             wavelength=1.0)
 
   psi_0 = _gaussian(make(1))
 
-  def run(nz, order):
+  def run(nz: int, order: int) -> jax.Array:
     cfg = SolverConfig(method='spectral', stepper='split_step',
                        splitting_order=order)
     return ParaxialWaveSolver(make(nz), cfg, NO_PML, delta_n_fn).solve(
@@ -172,7 +177,7 @@ def test_yoshida_beats_strang_at_the_same_step(x64):
 # Wide-angle propagator.
 # --------------------------------------------------------------------------
 
-def test_wide_angle_matches_paraxial_for_a_narrow_beam(x64):
+def test_wide_angle_matches_paraxial_for_a_narrow_beam(x64: None) -> None:
   """The two agree when the beam is genuinely paraxial.
 
   The domain has to be wide enough that the beam does not touch the periodic
@@ -196,7 +201,9 @@ def test_wide_angle_matches_paraxial_for_a_narrow_beam(x64):
   assert float(jnp.linalg.norm(b - a) / jnp.linalg.norm(a)) < 1e-4
 
 
-def test_wide_angle_departs_from_paraxial_as_theta_to_the_fourth(x64):
+def test_wide_angle_departs_from_paraxial_as_theta_to_the_fourth(
+  x64: None,
+) -> None:
   """The correction is the next term of the square root, so it scales as θ⁴."""
   sim_config = SimulationConfig(
     nx=256, ny=256, dx=0.05, dy=0.05, dz=0.02, nz=50, wavelength=1.0
@@ -222,7 +229,7 @@ def test_wide_angle_departs_from_paraxial_as_theta_to_the_fourth(x64):
   assert differences[1] / differences[2] > 2.0
 
 
-def test_wide_angle_decays_evanescent_components(x64):
+def test_wide_angle_decays_evanescent_components(x64: None) -> None:
   """Past the light line the square root is imaginary, so modes must decay."""
   sim_config = SimulationConfig(
     nx=64, ny=64, dx=2.0, dy=2.0, dz=1.0, nz=1, wavelength=8.0
@@ -251,7 +258,7 @@ def test_wide_angle_decays_evanescent_components(x64):
 # Kerr nonlinearity.
 # --------------------------------------------------------------------------
 
-def test_kerr_is_inert_when_n2_is_zero():
+def test_kerr_is_inert_when_n2_is_zero() -> None:
   sim_config = SimulationConfig(
     nx=64, ny=64, dx=0.2, dy=0.2, dz=0.02, nz=20, wavelength=1.0
   )
@@ -266,7 +273,7 @@ def test_kerr_is_inert_when_n2_is_zero():
   assert jnp.array_equal(a, b)
 
 
-def test_kerr_conserves_power(x64):
+def test_kerr_conserves_power(x64: None) -> None:
   """The Kerr term is a pure phase, so it cannot change the total power."""
   sim_config = SimulationConfig(
     nx=64, ny=64, dx=0.2, dy=0.2, dz=0.01, nz=50, wavelength=1.0, n2=0.05
@@ -283,10 +290,14 @@ def test_kerr_conserves_power(x64):
   ('split_step', {}),
   ('rk4', {}),
 ])
-def test_kerr_self_focuses_and_self_defocuses(stepper, extra, x64):
+def test_kerr_self_focuses_and_self_defocuses(
+  stepper: str,
+  extra: dict[str, Any],
+  x64: None,
+) -> None:
   """Positive n2 contracts the beam relative to linear diffraction; negative
   n2 expands it. Both steppers implement the same term."""
-  def build(n2):
+  def build(n2: float) -> SimulationConfig:
     return SimulationConfig(
       nx=128, ny=128, dx=0.1, dy=0.1, dz=0.002, nz=250, wavelength=1.0, n2=n2
     )
@@ -307,7 +318,7 @@ def test_kerr_self_focuses_and_self_defocuses(stepper, extra, x64):
 # Complex refractive index.
 # --------------------------------------------------------------------------
 
-def test_complex_delta_n_absorbs_at_the_analytic_rate(x64):
+def test_complex_delta_n_absorbs_at_the_analytic_rate(x64: None) -> None:
   """A uniform imaginary index gives power decay exp(-2 k0 * Im(dn) * L)."""
   sim_config = SimulationConfig(
     nx=64, ny=64, dx=0.2, dy=0.2, dz=0.02, nz=50, wavelength=1.0
@@ -324,7 +335,7 @@ def test_complex_delta_n_absorbs_at_the_analytic_rate(x64):
   assert ratio == pytest.approx(expected, rel=1e-6)
 
 
-def test_complex_delta_n_can_provide_gain(x64):
+def test_complex_delta_n_can_provide_gain(x64: None) -> None:
   """The opposite sign amplifies rather than absorbs."""
   sim_config = SimulationConfig(
     nx=64, ny=64, dx=0.2, dy=0.2, dz=0.02, nz=20, wavelength=1.0
@@ -337,7 +348,7 @@ def test_complex_delta_n_can_provide_gain(x64):
   assert jnp.sum(jnp.abs(psi_final)**2) > jnp.sum(jnp.abs(psi_0)**2)
 
 
-def test_complex_delta_n_works_with_rk4(x64):
+def test_complex_delta_n_works_with_rk4(x64: None) -> None:
   sim_config = SimulationConfig(
     nx=64, ny=64, dx=0.2, dy=0.2, dz=0.005, nz=100, wavelength=1.0
   )
@@ -355,7 +366,7 @@ def test_complex_delta_n_works_with_rk4(x64):
 # Dealiasing.
 # --------------------------------------------------------------------------
 
-def test_dealias_removes_out_of_band_energy(x64):
+def test_dealias_removes_out_of_band_energy(x64: None) -> None:
   """The 2/3 rule empties the upper third of each wavenumber axis."""
   sim_config = SimulationConfig(
     nx=128, ny=128, dx=0.1, dy=0.1, dz=0.02, nz=10, wavelength=1.0
@@ -371,7 +382,7 @@ def test_dealias_removes_out_of_band_energy(x64):
     jax.random.PRNGKey(0), (sim_config.nx, sim_config.ny)
   ).astype(complex)
 
-  def out_of_band_fraction(psi):
+  def out_of_band_fraction(psi: jax.Array) -> float:
     spectrum = jnp.fft.fft2(psi)
     return float(jnp.linalg.norm(spectrum[out_of_band])
                  / jnp.linalg.norm(spectrum))
@@ -399,16 +410,18 @@ def test_dealias_removes_out_of_band_energy(x64):
   dict(method='spectral', stepper='rk4', dealias=True),
   dict(method='finite_difference', stepper='rk4', dealias=True),
 ])
-def test_split_step_only_options_are_rejected_elsewhere(kwargs):
+def test_split_step_only_options_are_rejected_elsewhere(
+  kwargs: dict[str, Any],
+) -> None:
   with pytest.raises(ValueError, match="requires stepper='split_step'"):
     SolverConfig(**kwargs)
 
 
-def test_unsupported_splitting_order_rejected():
+def test_unsupported_splitting_order_rejected() -> None:
   with pytest.raises(ValueError, match="Unsupported splitting_order"):
     SolverConfig(method='spectral', stepper='split_step', splitting_order=3)
 
 
-def test_unsupported_propagator_rejected():
+def test_unsupported_propagator_rejected() -> None:
   with pytest.raises(ValueError, match="Unsupported propagator"):
     SolverConfig(method='spectral', stepper='split_step', propagator='pade')

@@ -25,7 +25,7 @@ SPLIT = SolverConfig(method='spectral', stepper='split_step')
 
 
 @pytest.fixture
-def grid():
+def grid() -> SimulationConfig:
   return SimulationConfig(
     nx=512, ny=512, dx=0.05, dy=0.05, dz=0.02, nz=50, wavelength=1.0
   )
@@ -35,13 +35,19 @@ def grid():
 # Moments.
 # --------------------------------------------------------------------------
 
-def test_total_power_matches_direct_integral(grid, x64):
+def test_total_power_matches_direct_integral(
+  grid: SimulationConfig,
+  x64: None,
+) -> None:
   psi = gaussian_beam(grid, w0=2.0)
   expected = jnp.sum(jnp.abs(psi)**2) * grid.dx * grid.dy
   assert diagnostics.total_power(psi, grid) == pytest.approx(float(expected))
 
 
-def test_centroid_finds_a_displaced_beam(grid, x64):
+def test_centroid_finds_a_displaced_beam(
+  grid: SimulationConfig,
+  x64: None,
+) -> None:
   psi = gaussian_beam(grid, w0=2.0, x0=8.0, y0=15.0)
   x_bar, y_bar = diagnostics.centroid(psi, grid)
   assert float(x_bar) == pytest.approx(8.0, abs=1e-4)
@@ -49,7 +55,11 @@ def test_centroid_finds_a_displaced_beam(grid, x64):
 
 
 @pytest.mark.parametrize("w0", [1.0, 2.0, 3.0])
-def test_d4sigma_width_of_a_gaussian_is_twice_the_waist(w0, grid, x64):
+def test_d4sigma_width_of_a_gaussian_is_twice_the_waist(
+  w0: float,
+  grid: SimulationConfig,
+  x64: None,
+) -> None:
   """The D4-sigma diameter of a Gaussian is 2 * w0 by definition."""
   psi = gaussian_beam(grid, w0=w0)
   width_x, width_y = diagnostics.beam_width(psi, grid)
@@ -57,7 +67,7 @@ def test_d4sigma_width_of_a_gaussian_is_twice_the_waist(w0, grid, x64):
   assert float(width_y) == pytest.approx(2 * w0, rel=1e-3)
 
 
-def test_rms_radius_of_a_gaussian(grid, x64):
+def test_rms_radius_of_a_gaussian(grid: SimulationConfig, x64: None) -> None:
   """sigma_xx = sigma_yy = w0**2 / 4, so the RMS radius is w0 / sqrt(2)."""
   w0 = 2.0
   psi = gaussian_beam(grid, w0=w0)
@@ -67,7 +77,10 @@ def test_rms_radius_of_a_gaussian(grid, x64):
   )
 
 
-def test_second_moments_cross_term_vanishes_for_a_circular_beam(grid, x64):
+def test_second_moments_cross_term_vanishes_for_a_circular_beam(
+  grid: SimulationConfig,
+  x64: None,
+) -> None:
   psi = gaussian_beam(grid, w0=2.0)
   _, _, sigma_xy = diagnostics.second_moments(psi, grid)
   assert float(sigma_xy) == pytest.approx(0, abs=1e-6)
@@ -77,14 +90,20 @@ def test_second_moments_cross_term_vanishes_for_a_circular_beam(grid, x64):
 # Beam quality.
 # --------------------------------------------------------------------------
 
-def test_m_squared_of_a_fundamental_gaussian_is_one(grid, x64):
+def test_m_squared_of_a_fundamental_gaussian_is_one(
+  grid: SimulationConfig,
+  x64: None,
+) -> None:
   psi = gaussian_beam(grid, w0=2.0)
   m2_x, m2_y = diagnostics.m_squared(psi, grid)
   assert float(m2_x) == pytest.approx(1.0, abs=1e-3)
   assert float(m2_y) == pytest.approx(1.0, abs=1e-3)
 
 
-def test_m_squared_is_invariant_under_propagation(grid, x64):
+def test_m_squared_is_invariant_under_propagation(
+  grid: SimulationConfig,
+  x64: None,
+) -> None:
   """M2 is a propagation invariant, which is what the cross term buys.
 
   Taking the product of a real-space and a Fourier-space width instead would
@@ -98,7 +117,11 @@ def test_m_squared_is_invariant_under_propagation(grid, x64):
 
 
 @pytest.mark.parametrize("n", [0, 1, 2, 3])
-def test_m_squared_of_hermite_gaussian_modes(n, grid, x64):
+def test_m_squared_of_hermite_gaussian_modes(
+  n: int,
+  grid: SimulationConfig,
+  x64: None,
+) -> None:
   """HG_n0 has M2_x = 2n + 1, the textbook result."""
   psi = hermite_gaussian_beam(grid, w0=2.0, n=n, m=0)
   m2_x, m2_y = diagnostics.m_squared(psi, grid)
@@ -106,7 +129,7 @@ def test_m_squared_of_hermite_gaussian_modes(n, grid, x64):
   assert float(m2_y) == pytest.approx(1.0, abs=0.02)
 
 
-def test_m_squared_of_laguerre_gaussian_modes(x64):
+def test_m_squared_of_laguerre_gaussian_modes(x64: None) -> None:
   """LG_pl has M2 = 2p + |l| + 1 in both axes."""
   grid = SimulationConfig(
     nx=512, ny=512, dx=0.04, dy=0.04, dz=0.02, nz=10, wavelength=1.0
@@ -124,8 +147,9 @@ def test_m_squared_of_laguerre_gaussian_modes(x64):
 # --------------------------------------------------------------------------
 
 def test_overlap_is_one_for_identical_fields_and_zero_for_orthogonal(
-  grid, x64
-):
+  grid: SimulationConfig,
+  x64: None,
+) -> None:
   fundamental = gaussian_beam(grid, w0=2.0)
   first_order = hermite_gaussian_beam(grid, w0=2.0, n=1, m=0)
   assert float(diagnostics.overlap(fundamental, fundamental)) == pytest.approx(
@@ -135,7 +159,10 @@ def test_overlap_is_one_for_identical_fields_and_zero_for_orthogonal(
   )
 
 
-def test_overlap_ignores_amplitude_and_global_phase(grid, x64):
+def test_overlap_ignores_amplitude_and_global_phase(
+  grid: SimulationConfig,
+  x64: None,
+) -> None:
   psi = gaussian_beam(grid, w0=2.0)
   scaled = 3.7 * jnp.exp(1.3j) * psi
   assert float(diagnostics.overlap(scaled, psi)) == pytest.approx(
@@ -143,7 +170,10 @@ def test_overlap_ignores_amplitude_and_global_phase(grid, x64):
   )
 
 
-def test_strehl_ratio_drops_under_aberration(grid, x64):
+def test_strehl_ratio_drops_under_aberration(
+  grid: SimulationConfig,
+  x64: None,
+) -> None:
   """Adding wavefront curvature spreads the focus and lowers the peak."""
   reference = gaussian_beam(grid, w0=2.0)
   x = jnp.arange(grid.nx) * grid.dx - grid.lx / 2
@@ -162,14 +192,14 @@ def test_strehl_ratio_drops_under_aberration(grid, x64):
 # Scintillation and encircled power.
 # --------------------------------------------------------------------------
 
-def test_scintillation_index_of_a_uniform_field_is_zero(x64):
+def test_scintillation_index_of_a_uniform_field_is_zero(x64: None) -> None:
   flat = jnp.ones((64, 64), dtype=complex)
   assert float(diagnostics.scintillation_index(flat)) == pytest.approx(
     0, abs=1e-12,
   )
 
 
-def test_scintillation_index_grows_with_speckle(x64):
+def test_scintillation_index_grows_with_speckle(x64: None) -> None:
   key = jax.random.PRNGKey(0)
   smooth = jnp.ones((128, 128), dtype=complex)
   speckled = (jax.random.normal(key, (128, 128))
@@ -178,7 +208,9 @@ def test_scintillation_index_grows_with_speckle(x64):
           > diagnostics.scintillation_index(smooth))
 
 
-def test_ensemble_scintillation_index_of_fully_developed_speckle(x64):
+def test_ensemble_scintillation_index_of_fully_developed_speckle(
+  x64: None,
+) -> None:
   """Circular Gaussian speckle has an ensemble scintillation index of 1."""
   keys = jax.random.split(jax.random.PRNGKey(0), 2)
   real = jax.random.normal(keys[0], (4000, 16, 16))
@@ -188,7 +220,10 @@ def test_ensemble_scintillation_index_of_fully_developed_speckle(x64):
   assert float(jnp.mean(index)) == pytest.approx(1.0, abs=0.1)
 
 
-def test_encircled_power_of_a_gaussian(grid, x64):
+def test_encircled_power_of_a_gaussian(
+  grid: SimulationConfig,
+  x64: None,
+) -> None:
   """A Gaussian carries 1 - exp(-2) of its power inside r = w0."""
   w0 = 2.0
   psi = gaussian_beam(grid, w0=w0)
@@ -202,7 +237,9 @@ def test_encircled_power_of_a_gaussian(grid, x64):
 # Use inside the propagation loop.
 # --------------------------------------------------------------------------
 
-def test_observable_fn_records_diagnostics_without_the_field_history(x64):
+def test_observable_fn_records_diagnostics_without_the_field_history(
+  x64: None,
+) -> None:
   """The history holds the observable's output instead of (nz, nx, ny)."""
   grid = SimulationConfig(
     nx=128, ny=128, dx=0.1, dy=0.1, dz=0.02, nz=40, wavelength=1.0
@@ -210,7 +247,7 @@ def test_observable_fn_records_diagnostics_without_the_field_history(x64):
   psi_0 = gaussian_beam(grid, w0=2.0)
   solver = ParaxialWaveSolver(grid, SPLIT, NO_PML)
 
-  def observable(psi, z):
+  def observable(psi: jax.Array, z: jax.Array) -> dict[str, jax.Array]:
     return diagnostics.beam_diagnostics(psi, grid)
 
   psi_final, history = solver.solve(psi_0, observable_fn=observable)
@@ -229,7 +266,7 @@ def test_observable_fn_records_diagnostics_without_the_field_history(x64):
   )
 
 
-def test_observable_fn_honours_save_every(x64):
+def test_observable_fn_honours_save_every(x64: None) -> None:
   grid = SimulationConfig(
     nx=64, ny=64, dx=0.2, dy=0.2, dz=0.02, nz=20, wavelength=1.0
   )
@@ -242,7 +279,7 @@ def test_observable_fn_honours_save_every(x64):
   assert history.shape == (4,)
 
 
-def test_observable_fn_receives_the_plane_z(x64):
+def test_observable_fn_receives_the_plane_z(x64: None) -> None:
   grid = SimulationConfig(
     nx=32, ny=32, dx=0.2, dy=0.2, dz=0.1, nz=5, wavelength=1.0
   )
@@ -252,7 +289,7 @@ def test_observable_fn_receives_the_plane_z(x64):
   assert zs == pytest.approx(3.0 + 0.1 * jnp.arange(5), rel=1e-5, abs=1e-8)
 
 
-def test_diagnostics_are_jittable_and_vmappable(x64):
+def test_diagnostics_are_jittable_and_vmappable(x64: None) -> None:
   """Every diagnostic is a pure function of the field, so both work."""
   grid = SimulationConfig(
     nx=64, ny=64, dx=0.2, dy=0.2, dz=0.1, nz=4, wavelength=1.0
@@ -265,7 +302,7 @@ def test_diagnostics_are_jittable_and_vmappable(x64):
   assert bool(jnp.all(jnp.diff(widths) > 0))
 
 
-def test_scintillation_index_mask_restricts_the_average(x64):
+def test_scintillation_index_mask_restricts_the_average(x64: None) -> None:
   """The masked branch measures the beam, not the dark background around it.
 
   Without a mask the index is dominated by empty grid: <I> collapses towards
@@ -296,20 +333,26 @@ def test_scintillation_index_mask_restricts_the_average(x64):
 # Ensemble statistics.
 # --------------------------------------------------------------------------
 
-def _displaced_gaussians(grid, offsets, w0=1.0):
+def _displaced_gaussians(
+  grid: SimulationConfig,
+  offsets: jax.Array,
+  w0: float = 1.0,
+) -> jax.Array:
   """Returns an ensemble of identical Gaussians displaced along x."""
   x = jnp.arange(grid.nx) * grid.dx
   y = jnp.arange(grid.ny) * grid.dy
   centre_y = grid.ly / 2
 
-  def one(offset):
+  def one(offset: jax.Array) -> jax.Array:
     r2 = (x[:, None] - (grid.lx / 2 + offset))**2 + (y[None, :] - centre_y)**2
     return jnp.exp(-r2 / w0**2).astype(complex)
 
   return jax.vmap(one)(offsets)
 
 
-def test_long_exposure_intensity_is_the_mean_of_the_intensities(x64):
+def test_long_exposure_intensity_is_the_mean_of_the_intensities(
+  x64: None,
+) -> None:
   """The long-exposure beam is <|psi|^2>, averaged over realizations."""
   grid = SimulationConfig(
     nx=32, ny=32, dx=0.1, dy=0.1, dz=0.1, nz=4, wavelength=1.0
@@ -324,7 +367,7 @@ def test_long_exposure_intensity_is_the_mean_of_the_intensities(x64):
   )
 
 
-def test_beam_wander_recovers_a_known_displacement(x64):
+def test_beam_wander_recovers_a_known_displacement(x64: None) -> None:
   """Wander of beams displaced by known offsets is the spread of the offsets.
 
   The centroid of realization n sits at its own displacement, so the standard
@@ -343,7 +386,7 @@ def test_beam_wander_recovers_a_known_displacement(x64):
   assert float(wander_y) == pytest.approx(0.0, abs=1e-12)
 
 
-def test_long_exposure_is_broader_than_short_exposure(x64):
+def test_long_exposure_is_broader_than_short_exposure(x64: None) -> None:
   """Displacement widens the average beam by the law of total variance.
 
   Each realization has second moment w0^2 / 4; displacing them adds the
@@ -370,7 +413,9 @@ def test_long_exposure_is_broader_than_short_exposure(x64):
   assert stats['long_exposure_width_x'] > stats['short_exposure_width_x']
 
 
-def test_mutual_coherence_of_a_deterministic_ensemble_is_one(x64):
+def test_mutual_coherence_of_a_deterministic_ensemble_is_one(
+  x64: None,
+) -> None:
   """Identical realizations are perfectly coherent everywhere."""
   grid = SimulationConfig(
     nx=32, ny=32, dx=0.1, dy=0.1, dz=0.1, nz=4, wavelength=1.0
@@ -384,7 +429,7 @@ def test_mutual_coherence_of_a_deterministic_ensemble_is_one(x64):
   assert jnp.isinf(diagnostics.coherence_radius(fields, grid))
 
 
-def test_mutual_coherence_decays_for_independent_phases(x64):
+def test_mutual_coherence_decays_for_independent_phases(x64: None) -> None:
   """Independent random phase per point destroys coherence off the peak.
 
   The reference point stays at 1 by construction; every other point averages
@@ -416,7 +461,7 @@ def test_mutual_coherence_decays_for_independent_phases(x64):
   )
 
 
-def test_on_axis_scintillation_index_of_speckle_is_one(x64):
+def test_on_axis_scintillation_index_of_speckle_is_one(x64: None) -> None:
   """Fully developed speckle has a unit scintillation index on axis.
 
   Circular complex Gaussian field amplitude gives exponentially distributed
@@ -436,7 +481,7 @@ def test_on_axis_scintillation_index_of_speckle_is_one(x64):
   )
 
 
-def test_ensemble_statistics_returns_every_documented_key(x64):
+def test_ensemble_statistics_returns_every_documented_key(x64: None) -> None:
   """The bundle's contract: scalars are scalars and maps are maps."""
   grid = SimulationConfig(
     nx=32, ny=32, dx=0.1, dy=0.1, dz=0.1, nz=4, wavelength=1.0
@@ -458,7 +503,7 @@ def test_ensemble_statistics_returns_every_documented_key(x64):
     assert stats[name].shape == (32, 32), name
 
 
-def test_ensemble_statistics_is_jittable(x64):
+def test_ensemble_statistics_is_jittable(x64: None) -> None:
   """The bundle compiles, so it can be evaluated inside a traced function.
 
   Uses a grid wide enough for the w0 = 1 beam to decay before the boundary;

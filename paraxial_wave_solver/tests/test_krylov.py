@@ -1,6 +1,7 @@
 """Hermitian square-root actions, evanescent branches, and two refinements."""
 
 import dataclasses
+from typing import Any
 
 import jax
 import jax.numpy as jnp
@@ -14,7 +15,7 @@ from paraxial_wave_solver.tests.reference_solutions import (
 )
 
 
-def test_square_root_dense_mixed_spectrum(x64):
+def test_square_root_dense_mixed_spectrum(x64: None) -> None:
   rng = np.random.default_rng(4)
   q, _ = np.linalg.qr(rng.normal(size=(12, 12))+1j*rng.normal(size=(12, 12)))
   values = np.linspace(-5., 8., 12)
@@ -27,7 +28,7 @@ def test_square_root_dense_mixed_spectrum(x64):
   assert result.solution == pytest.approx(exact, rel=1e-7, abs=2e-13)
 
 
-def test_krylov_dimension_convergence(x64):
+def test_krylov_dimension_convergence(x64: None) -> None:
   values = np.linspace(.1, 30., 30)
   field = jnp.ones(30, dtype=complex)
   errors = []
@@ -41,7 +42,7 @@ def test_krylov_dimension_convergence(x64):
 
 
 @pytest.mark.parametrize('eigenvalue', [-4., 0., 9.])
-def test_invariant_and_zero_field(eigenvalue, x64):
+def test_invariant_and_zero_field(eigenvalue: float, x64: None) -> None:
   for field in (jnp.ones((4, 4), dtype=complex),
                 jnp.zeros((4, 4), dtype=complex)):
     result = pws.square_root_action(lambda v: eigenvalue*v, field,
@@ -52,7 +53,7 @@ def test_invariant_and_zero_field(eigenvalue, x64):
     )
 
 
-def test_insufficient_dimension_and_nonhermitian_projection(x64):
+def test_insufficient_dimension_and_nonhermitian_projection(x64: None) -> None:
   field = jnp.ones(8, dtype=complex)
   result = pws.square_root_action(
     lambda v: jnp.arange(8) * v, field, krylov_dim=1
@@ -63,7 +64,7 @@ def test_insufficient_dimension_and_nonhermitian_projection(x64):
 
 
 @pytest.mark.parametrize('method', ['spectral', 'finite_difference'])
-def test_propagating_and_evanescent_modes(method, x64):
+def test_propagating_and_evanescent_modes(method: str, x64: None) -> None:
   for mode in (1, 2):
     sim = pws.SimulationConfig(6, 6, .2, .2, .1, 3, 1.)
     config = pws.SolverConfig(method=method, stepper='lanczos',
@@ -78,7 +79,7 @@ def test_propagating_and_evanescent_modes(method, x64):
     assert np.linalg.norm(out) <= np.linalg.norm(field)*(1+1e-12)
 
 
-def test_range_dependent_midpoint_convergence(x64):
+def test_range_dependent_midpoint_convergence(x64: None) -> None:
   n, length = 4, 1.
   sim = pws.SimulationConfig(n, n, 1., 1., .1, 10, 1.)
   config = pws.SolverConfig(method='spectral', stepper='lanczos',
@@ -93,7 +94,7 @@ def test_range_dependent_midpoint_convergence(x64):
   lap = np.stack([np.fft.ifft2(symbol*np.fft.fft2(v)).ravel()
                   for v in basis], axis=1)
 
-  def rhs(z, field):
+  def rhs(z: float, field: np.ndarray) -> np.ndarray:
     h = lap+np.diag((sim.k0**2*(sim.n0+medium*np.cos(2*z))**2).ravel())
     values, vectors = eigh(h)
     return 1j*((vectors*np.sqrt(values+0j))@vectors.conj().T@field-sim.k*field)
@@ -116,7 +117,7 @@ def test_range_dependent_midpoint_convergence(x64):
   assert rates == pytest.approx(2, abs=.1), (errors, rates)
 
 
-def test_rejected_models_and_unresolved_action(x64):
+def test_rejected_models_and_unresolved_action(x64: None) -> None:
   sim = pws.SimulationConfig(6, 6, 1., 1., .1, 2, 1.)
   config = pws.SolverConfig(method='spectral', stepper='lanczos',
                             propagator='helmholtz', krylov_dim=1)
@@ -136,7 +137,7 @@ def test_rejected_models_and_unresolved_action(x64):
     assert np.all(np.isnan(out))
 
 
-def test_parameter_override_matches_constant_medium_phase(x64):
+def test_parameter_override_matches_constant_medium_phase(x64: None) -> None:
   sim = pws.SimulationConfig(4, 4, 1., 1., .1, 3, 1.)
   obj = pws.ParaxialWaveSolver(
     sim, pws.SolverConfig(method='spectral', stepper='lanczos',
@@ -150,7 +151,7 @@ def test_parameter_override_matches_constant_medium_phase(x64):
   assert zs == pytest.approx([.3, .5, .7], rel=1e-7, abs=1e-13)
 
 
-def test_fractional_laplacian_plane_wave(x64):
+def test_fractional_laplacian_plane_wave(x64: None) -> None:
   n = 8
   q = 2*jnp.pi*jnp.fft.fftfreq(n, d=.5)
   symbol = q[:, None]**2+q[None, :]**2
@@ -164,7 +165,7 @@ def test_fractional_laplacian_plane_wave(x64):
   )
 
 
-def test_default_precision_root_action():
+def test_default_precision_root_action() -> None:
   field = jnp.ones(8, dtype=jnp.complex64)
   values = jnp.linspace(1., 4., 8, dtype=jnp.float32)
   result = pws.square_root_action(lambda u: values*u, field, krylov_dim=8)
@@ -173,7 +174,7 @@ def test_default_precision_root_action():
 
 
 @pytest.mark.parametrize('kwargs', [dict(krylov_dim=0), dict(krylov_rtol=0)])
-def test_invalid_krylov_configuration(kwargs):
+def test_invalid_krylov_configuration(kwargs: dict[str, Any]) -> None:
   with pytest.raises(ValueError):
     pws.SolverConfig(method='spectral', stepper='lanczos',
                      propagator='helmholtz', **kwargs)
@@ -181,7 +182,7 @@ def test_invalid_krylov_configuration(kwargs):
 
 @pytest.mark.parametrize('method', ['spectral', 'finite_difference'])
 @pytest.mark.parametrize('index', [0.0, 2e-6])
-def test_optical_phase_survives_float32(method, index):
+def test_optical_phase_survives_float32(method: str, index: float) -> None:
   """Single precision keeps the propagation phase at 632.8 nm.
 
   Here k^2 is about 1e14 while the transverse operator is at most 1e11, so

@@ -11,8 +11,6 @@ Run after installing the package (`pip install -e .`):
     python examples/turbulence_diagnostics.py
 """
 
-from typing import Any
-
 import jax
 import jax.numpy as jnp
 import matplotlib.pyplot as plt
@@ -38,8 +36,9 @@ def build_config() -> pws.SimulationConfig:
 
 
 def run(
-  cn2: float, seed: int = 0
-) -> tuple[dict[str, Any], pws.Field, pws.Field, pws.SimulationConfig]:
+  cn2: float,
+  seed: int = 0,
+) -> tuple[dict[str, pws.Field], pws.Field, pws.Field, pws.SimulationConfig]:
   """Propagates an LG_01 beam through one realization of turbulence.
 
   Args:
@@ -58,7 +57,7 @@ def run(
     sim_config, WAIST, p=0, l=1, power=POWER, envelope_only=True
   )
 
-  def delta_n_fn(z, medium):
+  def delta_n_fn(z: jax.Array, medium: jax.Array) -> jax.Array:
     index = jnp.clip(
       jnp.floor(z / sim_config.dz).astype(int), 0, sim_config.nz - 1
     )
@@ -79,7 +78,7 @@ def run(
   # what turbulence did. The scintillation index is restricted to the
   # illuminated region: averaged over the whole plane it would mostly report
   # how much dark background surrounds the beam.
-  def observable(psi, z):
+  def observable(psi: jax.Array, z: float | jax.Array) -> dict[str, jax.Array]:
     reference = pws.laguerre_gaussian_beam(
       sim_config, WAIST, p=0, l=1, z=z, power=POWER, envelope_only=True
     )
@@ -101,7 +100,7 @@ def run(
   return history, psi_0, psi_final, sim_config
 
 
-def main():
+def main() -> None:
   pws.enable_x64()
   strengths = [
     ('clear', 0.0, 'k'),

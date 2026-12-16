@@ -1,10 +1,21 @@
 """Independent ODE references with success and tolerance-refinement checks."""
 
+from collections.abc import Callable
+
 import numpy as np
 from scipy.integrate import solve_ivp
+from scipy.optimize import OptimizeResult
 
 
-def checked_solve_ivp(fun, span, initial, *, method, rtol, atol):
+def checked_solve_ivp(
+  fun: Callable[[float, np.ndarray], np.ndarray],
+  span: tuple[float, float],
+  initial: np.ndarray,
+  *,
+  method: str,
+  rtol: float,
+  atol: float,
+) -> OptimizeResult:
   """Reject failed or unresolved references before testing a production method.
 
   Integrate twice with independently chosen adaptive meshes. Callers still

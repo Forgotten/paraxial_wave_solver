@@ -21,8 +21,10 @@ from paraxial_wave_solver.tests.reference_solutions import (
 @pytest.mark.parametrize('scale', [.1, 3., 20.])
 @pytest.mark.parametrize('backend', ['adaptive_taylor', 'fixed_taylor'])
 def test_exponential_action_against_dense_nonnormal_matrix(
-  scale, backend, x64
-):
+  scale: float,
+  backend: str,
+  x64: None,
+) -> None:
   matrix = scale*np.array([[-1., 2j, 0.], [0., -.3, 1.], [0., 0., -2.]])
   field = jnp.array([1., 2j, -.3])
   actual = exponential_action(lambda u: jnp.asarray(matrix)@u, field,
@@ -30,7 +32,7 @@ def test_exponential_action_against_dense_nonnormal_matrix(
   assert actual == pytest.approx(expm(matrix)@field, rel=2e-12, abs=2e-13)
 
 
-def test_exponential_capacity_and_zero(x64):
+def test_exponential_capacity_and_zero(x64: None) -> None:
   field = jnp.ones(4, dtype=complex)
   assert np.all(np.isnan(exponential_action(
     lambda u: u, field, 3., 2, backend='fixed_taylor')))
@@ -44,7 +46,11 @@ def test_exponential_capacity_and_zero(x64):
 
 @pytest.mark.parametrize('method', ['spectral', 'finite_difference'])
 @pytest.mark.parametrize('absorber', [False, True])
-def test_magnus_fourth_order_noncommuting_medium(method, absorber, x64):
+def test_magnus_fourth_order_noncommuting_medium(
+  method: str,
+  absorber: bool,
+  x64: None,
+) -> None:
   n, length = 6, 1.2
   sim = pws.SimulationConfig(n, n, 1., 1., .1, 12, 1.)
   sc = pws.SolverConfig(method=method, stepper='magnus4')
@@ -56,7 +62,7 @@ def test_magnus_fourth_order_noncommuting_medium(method, absorber, x64):
   q = 2*np.pi*np.fft.fftfreq(n)
   symbol = -(q[:, None]**2+q[None, :]**2)
 
-  def rhs(z, u):
+  def rhs(z: float, u: np.ndarray) -> np.ndarray:
     field = u.reshape(n, n)
     if method == 'spectral':
       lap = np.fft.ifft2(symbol*np.fft.fft2(field))
@@ -82,7 +88,7 @@ def test_magnus_fourth_order_noncommuting_medium(method, absorber, x64):
   assert np.all((rates > 3.8) & (rates < 4.2)), (errors, rates)
 
 
-def test_gradient_overrides_and_history(x64):
+def test_gradient_overrides_and_history(x64: None) -> None:
   sim = pws.SimulationConfig(6, 6, 1., 1., .1, 4, 1.)
   obj = pws.ParaxialWaveSolver(
     sim, pws.SolverConfig(method='spectral', stepper='magnus4'),
@@ -90,7 +96,7 @@ def test_gradient_overrides_and_history(x64):
   )
   field = jnp.ones((6, 6), dtype=complex)
 
-  def loss(a):
+  def loss(a: float | jax.Array) -> jax.Array:
     operators = obj.build_operators({'dz': a*.1, 'k0': a*6.})
     out, zs = obj.solve(field, z_0=.2, medium=a*.2, operators=operators,
                         observable_fn=lambda f, z: z)
@@ -104,7 +110,7 @@ def test_gradient_overrides_and_history(x64):
   assert out == pytest.approx(exact, rel=1e-7, abs=2e-8)
 
 
-def test_magnus_rejects_nonlinear_and_stretched_models():
+def test_magnus_rejects_nonlinear_and_stretched_models() -> None:
   sim = pws.SimulationConfig(6, 6, 1., 1., .1, 4, 1.)
   sc = pws.SolverConfig(method='spectral', stepper='magnus4')
   with pytest.raises(ValueError, match='n2=0'):
@@ -120,7 +126,7 @@ def test_magnus_rejects_nonlinear_and_stretched_models():
     )
 
 
-def test_selected_cost_and_remainder_budget(x64):
+def test_selected_cost_and_remainder_budget(x64: None) -> None:
   import math
 
   for bound in (.01, .1, 1., 3., 20., 100.):
@@ -137,7 +143,7 @@ def test_selected_cost_and_remainder_budget(x64):
   assert exponential_plan(0.).substeps == 1
 
 
-def test_action_tolerance_refinement(x64):
+def test_action_tolerance_refinement(x64: None) -> None:
   matrix = jnp.array([[0., 1j], [1j, 0.]])
   field = jnp.array([1., .3j])
   exact = expm(np.asarray(matrix))@field
@@ -151,9 +157,9 @@ def test_action_tolerance_refinement(x64):
   assert errors[-1] < 1e-12 and errors[-1] < errors[0]/1000, errors
 
 
-def test_action_selection_gradient_and_float32(x64):
+def test_action_selection_gradient_and_float32(x64: None) -> None:
   field = jnp.array([1., .3j])
-  def objective(a):
+  def objective(a: jax.Array) -> jax.Array:
     return jnp.real(exponential_action(lambda v: 1j*a*v, field, jnp.abs(a))[0])
   assert float(jax.grad(objective)(1.3)) == pytest.approx(
     -np.sin(1.3), abs=1e-12)
@@ -168,12 +174,12 @@ def test_action_selection_gradient_and_float32(x64):
 
 
 @pytest.mark.parametrize('backend', ['adaptive_taylor', 'fixed_taylor'])
-def test_zero_generator_keeps_its_derivative(backend, x64):
+def test_zero_generator_keeps_its_derivative(backend: str, x64: None) -> None:
   """At a = 0, d/da exp(a B) v = B v although exp(0) v = v."""
   matrix = jnp.array([[0., 2j, 0.], [1., -.3, 1.], [0., .5, -2.]])
   field = jnp.array([1., 2j, -.3])
 
-  def action(a):
+  def action(a: jax.Array) -> jax.Array:
     bound = jnp.abs(a)*jnp.linalg.norm(matrix)
     return exponential_action(lambda u: a*(matrix@u), field, bound,
                               backend=backend)
@@ -183,7 +189,7 @@ def test_zero_generator_keeps_its_derivative(backend, x64):
   assert derivative == pytest.approx(matrix@field, rel=1e-14, abs=1e-14)
 
 
-def test_single_cell_index_gradient_at_zero(x64):
+def test_single_cell_index_gradient_at_zero(x64: None) -> None:
   """A single cell has no diffraction, so the generator vanishes."""
   sim = pws.SimulationConfig(1, 1, 1., 1., .1, 1, 1.)
   solver = pws.ParaxialWaveSolver(
@@ -191,7 +197,7 @@ def test_single_cell_index_gradient_at_zero(x64):
     pws.PMLConfig(0, 0), lambda z, m: m,
   )
 
-  def imaginary_part(index):
+  def imaginary_part(index: jax.Array) -> jax.Array:
     out, _ = solver.solve(jnp.ones((1, 1), dtype=complex), medium=index,
                           return_history=False)
     return out[0, 0].imag

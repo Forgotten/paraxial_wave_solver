@@ -1,3 +1,5 @@
+from typing import Any
+
 import jax
 import jax.numpy as jnp
 import pytest
@@ -13,7 +15,10 @@ from paraxial_wave_solver.src.utils import gaussian_beam
 NO_PML = PMLConfig(width_x=0, width_y=0, strength=0.0)
 
 
-def _centered_gaussian(sim_config, width=1.0):
+def _centered_gaussian(
+  sim_config: SimulationConfig,
+  width: float = 1.0,
+) -> jax.Array:
   x = jnp.arange(sim_config.nx) * sim_config.dx
   y = jnp.arange(sim_config.ny) * sim_config.dy
   X, Y = jnp.meshgrid(x, y, indexing='ij')
@@ -25,7 +30,7 @@ def _centered_gaussian(sim_config, width=1.0):
 # Conservation and basic behaviour.
 # --------------------------------------------------------------------------
 
-def test_energy_conservation_vacuum():
+def test_energy_conservation_vacuum() -> None:
   """Split-step propagation in vacuum without a PML is unitary."""
   sim_config = SimulationConfig(
     nx=64, ny=64, dx=0.1, dy=0.1, dz=0.1, nz=10, wavelength=1.0
@@ -41,7 +46,7 @@ def test_energy_conservation_vacuum():
   assert e_out == pytest.approx(e_in, rel=1e-6, abs=0)
 
 
-def test_energy_conservation_finite_difference():
+def test_energy_conservation_finite_difference() -> None:
   """The FD + RK4 path also conserves energy in vacuum without a PML."""
   sim_config = SimulationConfig(
     nx=64, ny=64, dx=0.2, dy=0.2, dz=0.02, nz=50, wavelength=1.0
@@ -58,7 +63,7 @@ def test_energy_conservation_finite_difference():
   assert e_out == pytest.approx(e_in, rel=1e-5, abs=0)
 
 
-def test_jit_consistency():
+def test_jit_consistency() -> None:
   """The JIT-compiled solver matches the same computation with JIT disabled."""
   sim_config = SimulationConfig(
     nx=32, ny=32, dx=0.2, dy=0.2, dz=0.02, nz=5, wavelength=1.0
@@ -91,7 +96,7 @@ def test_jit_consistency():
   ],
   ids=['spectral-split', 'spectral-rk4', 'fd2', 'fd4', 'fd6', 'compact9'],
 )
-def test_vacuum_matches_analytical(solver_config):
+def test_vacuum_matches_analytical(solver_config: SolverConfig) -> None:
   """Every solver family reproduces the analytical Gaussian in vacuum.
 
   The compact case is the regression test for the 9-point stencil, which used
@@ -116,27 +121,27 @@ def test_vacuum_matches_analytical(solver_config):
   assert rel_err < 1e-2
 
 
-def test_split_step_is_second_order_in_z(x64):
+def test_split_step_is_second_order_in_z(x64: None) -> None:
   """Strang splitting converges at 2nd order in dz through a medium."""
   nx = ny = 64
   dx = dy = 0.2
   lz = 1.0
   solver_config = SolverConfig(method='spectral', stepper='split_step')
 
-  def make(nz):
+  def make(nz: int) -> SimulationConfig:
     return SimulationConfig(nx=nx, ny=ny, dx=dx, dy=dy, dz=lz / nz, nz=nz,
                             wavelength=1.0)
 
   # A transverse structure that does not commute with the Laplacian, so the
   # splitting error is actually exercised.
-  def delta_n_fn(z, medium):
+  def delta_n_fn(z: jax.Array, medium: None) -> jax.Array:
     x = jnp.arange(nx) * dx
     y = jnp.arange(ny) * dy
     return 0.02 * jnp.cos(x[:, None] * 0.5) * jnp.cos(y[None, :] * 0.5)
 
   psi_0 = _centered_gaussian(make(1), width=2.0)
 
-  def run(nz):
+  def run(nz: int) -> jax.Array:
     cfg = make(nz)
     solver = ParaxialWaveSolver(cfg, solver_config, NO_PML, delta_n_fn)
     return solver.solve(psi_0, return_history=False)[0]
@@ -157,7 +162,7 @@ def test_split_step_is_second_order_in_z(x64):
 # z_0 handling.
 # --------------------------------------------------------------------------
 
-def test_chained_solves_match_single_run(x64):
+def test_chained_solves_match_single_run(x64: None) -> None:
   """Two chained half-runs equal one full run through a z-dependent medium.
 
   `solve` used to build its z grid with linspace(z_0, lz, nz), which both
@@ -169,7 +174,7 @@ def test_chained_solves_match_single_run(x64):
   dz = 0.01
   solver_config = SolverConfig(method='spectral', stepper='split_step')
 
-  def delta_n_fn(z, medium):
+  def delta_n_fn(z: jax.Array, medium: None) -> jax.Array:
     # Varies with z, so an incorrect z grid cannot go unnoticed.
     return 0.05 * jnp.cos(3.0 * z) * jnp.ones((nx, ny))
 
@@ -195,14 +200,14 @@ def test_chained_solves_match_single_run(x64):
   assert rel < 1e-10, f"chained run differs by {rel}"
 
 
-def test_z_grid_uses_exact_dz_spacing():
+def test_z_grid_uses_exact_dz_spacing() -> None:
   """The z values fed to delta_n_fn are z_0 + dz * arange(nz), exactly."""
   sim_config = SimulationConfig(
     nx=8, ny=8, dx=0.5, dy=0.5, dz=0.1, nz=10, wavelength=1.0
   )
   seen = []
 
-  def delta_n_fn(z, medium):
+  def delta_n_fn(z: jax.Array, medium: None) -> jax.Array:
     seen.append(z)
     return jnp.zeros((8, 8))
 
@@ -225,7 +230,7 @@ def test_z_grid_uses_exact_dz_spacing():
 # PML.
 # --------------------------------------------------------------------------
 
-def test_pml_absorbs_more_than_it_reflects(x64):
+def test_pml_absorbs_more_than_it_reflects(x64: None) -> None:
   """Quantify PML reflection against a domain large enough to avoid the edge.
 
   A beam tilted into the +x boundary is propagated on a small domain with a
@@ -237,7 +242,7 @@ def test_pml_absorbs_more_than_it_reflects(x64):
   dz, nz = 0.25, 120
   pml_width = 24
 
-  def build(nx_total):
+  def build(nx_total: int) -> SimulationConfig:
     return SimulationConfig(nx=nx_total, ny=ny, dx=dx, dy=dy, dz=dz, nz=nz,
                             wavelength=1.0)
 
@@ -250,7 +255,7 @@ def test_pml_absorbs_more_than_it_reflects(x64):
   w0, theta = 3.0, 0.35
   x0, y0 = nx * dx / 2.0, ny * dy / 2.0
 
-  def initial(cfg):
+  def initial(cfg: SimulationConfig) -> jax.Array:
     x = jnp.arange(cfg.nx) * cfg.dx
     y = jnp.arange(cfg.ny) * cfg.dy
     r2 = (x[:, None] - x0)**2 + (y[None, :] - y0)**2
@@ -267,7 +272,7 @@ def test_pml_absorbs_more_than_it_reflects(x64):
   ).solve(initial(large), return_history=False)
   reference = reference[interior, :]
 
-  def residual(strength):
+  def residual(strength: float) -> float:
     psi, _ = ParaxialWaveSolver(
       small, solver_config,
       PMLConfig(width_x=pml_width, width_y=pml_width, strength=strength),
@@ -284,7 +289,7 @@ def test_pml_absorbs_more_than_it_reflects(x64):
   )
 
 
-def test_pml_dissipates_energy():
+def test_pml_dissipates_energy() -> None:
   """A PML removes energy from a spreading beam."""
   sim_config = SimulationConfig(
     nx=100, ny=100, dx=0.1, dy=0.1, dz=0.1, nz=50, wavelength=1.0
@@ -299,7 +304,7 @@ def test_pml_dissipates_energy():
   assert jnp.sum(jnp.abs(psi_final)**2) < jnp.sum(jnp.abs(psi_0)**2)
 
 
-def test_complex_stretching_runs_and_absorbs():
+def test_complex_stretching_runs_and_absorbs() -> None:
   """The stretched-coordinate FD operator is stable and dissipative."""
   sim_config = SimulationConfig(
     nx=64, ny=64, dx=0.25, dy=0.25, dz=0.02, nz=50, wavelength=1.0
@@ -322,7 +327,7 @@ def test_complex_stretching_runs_and_absorbs():
 # History control.
 # --------------------------------------------------------------------------
 
-def test_history_indexing_and_save_every(x64):
+def test_history_indexing_and_save_every(x64: None) -> None:
   """history[j] is the field at z_0 + j * save_every * dz, starting at psi_0.
 
   Run in float64 deliberately. save_every=5 groups the scan into blocks of
@@ -355,7 +360,7 @@ def test_history_indexing_and_save_every(x64):
   assert psi_none == pytest.approx(psi_final, rel=1e-5, abs=1e-8)
 
 
-def test_save_every_must_divide_nz():
+def test_save_every_must_divide_nz() -> None:
   sim_config = SimulationConfig(
     nx=16, ny=16, dx=0.2, dy=0.2, dz=0.1, nz=10, wavelength=1.0
   )
@@ -371,7 +376,7 @@ def test_save_every_must_divide_nz():
 # Medium handling.
 # --------------------------------------------------------------------------
 
-def test_medium_argument_avoids_recompilation():
+def test_medium_argument_avoids_recompilation() -> None:
   """Swapping media reuses the compiled computation instead of retracing.
 
   Closing over the medium instead made every new realization a fresh cache
@@ -383,7 +388,7 @@ def test_medium_argument_avoids_recompilation():
     nx=32, ny=32, dx=0.2, dy=0.2, dz=0.05, nz=10, wavelength=1.0
   )
 
-  def delta_n_fn(z, medium):
+  def delta_n_fn(z: jax.Array, medium: jax.Array) -> jax.Array:
     idx = jnp.clip(jnp.floor(z / sim_config.dz).astype(int), 0,
                    sim_config.nz - 1)
     return medium[:, :, idx]
@@ -412,7 +417,7 @@ def test_medium_argument_avoids_recompilation():
   assert results[0] != pytest.approx(results[1], rel=1e-5, abs=1e-8)
 
 
-def test_vacuum_default_delta_n_is_zero():
+def test_vacuum_default_delta_n_is_zero() -> None:
   """Omitting delta_n_fn means vacuum, not a unit index perturbation.
 
   Passing jnp.ones for 'vacuum' injects exp(1j * k0 * lz); it cancels only
@@ -443,7 +448,7 @@ def test_vacuum_default_delta_n_is_zero():
   assert rel < 1e-2, f"vacuum propagation off by {rel}"
 
 
-def test_propagate_matches_solver():
+def test_propagate_matches_solver() -> None:
   """The functional wrapper agrees with the class."""
   sim_config = SimulationConfig(
     nx=32, ny=32, dx=0.2, dy=0.2, dz=0.05, nz=10, wavelength=1.0
@@ -464,22 +469,22 @@ def test_propagate_matches_solver():
 # Configuration validation.
 # --------------------------------------------------------------------------
 
-def test_split_step_requires_spectral():
+def test_split_step_requires_spectral() -> None:
   with pytest.raises(ValueError, match="requires method='spectral'"):
     SolverConfig(method='finite_difference', stepper='split_step')
 
 
-def test_compact_requires_finite_difference():
+def test_compact_requires_finite_difference() -> None:
   with pytest.raises(ValueError, match="requires method='finite_difference'"):
     SolverConfig(method='spectral', compact=True)
 
 
-def test_unsupported_fd_order_rejected():
+def test_unsupported_fd_order_rejected() -> None:
   with pytest.raises(ValueError, match="Unsupported fd_order"):
     SolverConfig(method='finite_difference', fd_order=99)
 
 
-def test_compact_does_not_bypass_order_validation():
+def test_compact_does_not_bypass_order_validation() -> None:
   """compact=True used to skip fd_order validation entirely."""
   # compact ignores fd_order, so an unusual value is accepted deliberately...
   SolverConfig(method='finite_difference', fd_order=99, compact=True)
@@ -492,7 +497,7 @@ def test_compact_does_not_bypass_order_validation():
   dict(nx=0), dict(ny=-4), dict(nz=0), dict(dx=0.0), dict(dz=-1.0),
   dict(wavelength=0.0), dict(n0=-1.0),
 ])
-def test_simulation_config_rejects_nonphysical(kwargs):
+def test_simulation_config_rejects_nonphysical(kwargs: dict[str, Any]) -> None:
   """Each field is rejected for its own reason, not merely rejected.
 
   A bare `raises(ValueError)` would pass if nx=0 were reported as a problem
@@ -504,7 +509,7 @@ def test_simulation_config_rejects_nonphysical(kwargs):
     SimulationConfig(**{**base, **kwargs})
 
 
-def test_pml_config_rejects_negative_width():
+def test_pml_config_rejects_negative_width() -> None:
   with pytest.raises(ValueError, match="width_x"):
     PMLConfig(width_x=-1, width_y=0)
   with pytest.raises(ValueError, match="width_y"):
@@ -515,7 +520,7 @@ def test_pml_config_rejects_negative_width():
     PMLConfig(width_x=4, width_y=4, order=-1)
 
 
-def test_pml_wider_than_domain_rejected():
+def test_pml_wider_than_domain_rejected() -> None:
   sim_config = SimulationConfig(
     nx=32, ny=32, dx=0.1, dy=0.1, dz=0.1, nz=4, wavelength=1.0
   )
@@ -526,7 +531,7 @@ def test_pml_wider_than_domain_rejected():
     )
 
 
-def test_compact_requires_square_cells():
+def test_compact_requires_square_cells() -> None:
   sim_config = SimulationConfig(
     nx=32, ny=32, dx=0.1, dy=0.2, dz=0.01, nz=4, wavelength=1.0
   )
@@ -537,7 +542,7 @@ def test_compact_requires_square_cells():
     )
 
 
-def test_unstable_rk4_step_warns():
+def test_unstable_rk4_step_warns() -> None:
   """An RK4 step beyond the stability limit is flagged, not left to diverge."""
   sim_config = SimulationConfig(
     nx=64, ny=64, dx=0.1, dy=0.1, dz=0.5, nz=10, wavelength=1.0
@@ -553,7 +558,12 @@ def test_unstable_rk4_step_warns():
 # The documented equation.
 # --------------------------------------------------------------------------
 
-def _documented_rhs(psi, sim_config, delta_n, sigma):
+def _documented_rhs(
+  psi: jax.Array,
+  sim_config: SimulationConfig,
+  delta_n: float | jax.Array,
+  sigma: float | jax.Array,
+) -> jax.Array:
   """d(psi)/dz exactly as written in the config.py docstring and the README.
 
   Deliberately written out longhand from the documentation rather than reusing
@@ -585,8 +595,13 @@ def _documented_rhs(psi, sim_config, delta_n, sigma):
   (0.05, True, True),
 ])
 def test_solver_integrates_the_documented_equation(
-  stepper, splitting_order, n2, with_medium, with_pml, x64
-):
+  stepper: str,
+  splitting_order: int,
+  n2: float,
+  with_medium: bool,
+  with_pml: bool,
+  x64: None,
+) -> None:
   """One tiny step reproduces the documented right-hand side.
 
   Every scheme is supposed to integrate the same equation; this pins the
@@ -636,7 +651,7 @@ def test_solver_integrates_the_documented_equation(
 # --------------------------------------------------------------------------
 
 @pytest.mark.parametrize("order", [1, 2, 3])
-def test_pml_profile_follows_its_polynomial_order(order):
+def test_pml_profile_follows_its_polynomial_order(order: int) -> None:
   """sigma is strength * (d / L)**order inside the layer, zero outside.
 
   Nothing else pins the profile's shape: the reflection and dissipation tests

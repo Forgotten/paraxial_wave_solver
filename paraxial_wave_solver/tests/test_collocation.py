@@ -20,8 +20,13 @@ from paraxial_wave_solver.tests.reference_solutions import (
 @pytest.mark.parametrize('warm', [False, True])
 @pytest.mark.parametrize('boundary', ['spectral', 'fd_absorber', 'fd_stretch'])
 def test_range_dependent_order(
-  stepper, order, boundary, warm, preconditioner, x64
-):
+  stepper: str,
+  order: int,
+  boundary: str,
+  warm: bool,
+  preconditioner: str,
+  x64: None,
+) -> None:
   n, length = 4, 1.2
   base = pws.SimulationConfig(n, n, 1., 1., .1, 12, 1.)
   sc = pws.SolverConfig(method='spectral' if boundary == 'spectral'
@@ -42,7 +47,7 @@ def test_range_dependent_order(
   index = np.broadcast_to(.2*np.cos(2*np.pi*np.arange(n)[:, None]/n), (n, n))
   initial = (1+.2*np.arange(n*n)/(n*n)).astype(complex)
 
-  def rhs(z, field):
+  def rhs(z: float, field: np.ndarray) -> np.ndarray:
     return (1j*lap@field/(2*base.k)
             + (1j*base.k0*(index.ravel()*np.cos(2*z)+.02j)-sigma)*field)
 
@@ -63,7 +68,7 @@ def test_range_dependent_order(
   assert rates == pytest.approx(order, abs=.35), (errors, rates)
 
 
-def test_tableau_consistency(x64):
+def test_tableau_consistency(x64: None) -> None:
   for name in ('gauss4', 'radau5'):
     a, b, c = collocation_tableau(name)
     assert a.sum(axis=1) == pytest.approx(c, rel=1e-7, abs=1e-15)
@@ -72,7 +77,7 @@ def test_tableau_consistency(x64):
     collocation_tableau('unknown')
 
 
-def test_gauss_conservation_and_radau_stiff_decay(x64):
+def test_gauss_conservation_and_radau_stiff_decay(x64: None) -> None:
   sim = pws.SimulationConfig(4, 4, 1., 1., 1., 1, 1.)
   outputs = {}
   for stepper in ('gauss4', 'radau5'):
@@ -92,7 +97,11 @@ def test_gauss_conservation_and_radau_stiff_decay(x64):
 
 @pytest.mark.parametrize('stepper', ['gauss4', 'radau5'])
 @pytest.mark.parametrize('preconditioner', ['diffraction', 'mean_medium'])
-def test_gradient_overrides_and_failure(stepper, preconditioner, x64):
+def test_gradient_overrides_and_failure(
+  stepper: str,
+  preconditioner: str,
+  x64: None,
+) -> None:
   sim = pws.SimulationConfig(4, 4, 1., 1., .1, 3, 1.)
   sc = pws.SolverConfig(method='spectral', stepper=stepper, linear_rtol=1e-12,
                         stage_preconditioner=preconditioner)
@@ -101,7 +110,7 @@ def test_gradient_overrides_and_failure(stepper, preconditioner, x64):
   )
   psi = jnp.ones((4, 4), dtype=complex)
 
-  def objective(a):
+  def objective(a: float | jax.Array) -> jax.Array:
     operators = obj.build_operators({'dz': .1*a, 'k0': 6.*a})
     out, zs = obj.solve(psi, medium=a*.2, operators=operators,
                         observable_fn=lambda f, z: z)
@@ -124,7 +133,7 @@ def test_gradient_overrides_and_failure(stepper, preconditioner, x64):
 
 
 @pytest.mark.parametrize('stepper', ['gauss4', 'radau5'])
-def test_mean_medium_exact_preconditioner(stepper, x64):
+def test_mean_medium_exact_preconditioner(stepper: str, x64: None) -> None:
   # A spatially constant, range-dependent potential has an exact Fourier
   # block inverse. One GMRES direction suffices even for several Fourier modes.
   sim = pws.SimulationConfig(4, 4, .4, .4, .2, 2, 1.)

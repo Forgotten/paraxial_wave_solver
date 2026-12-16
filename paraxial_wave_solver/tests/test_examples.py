@@ -3,6 +3,7 @@
 import importlib.util
 import json
 from pathlib import Path
+from types import ModuleType
 
 import numpy as np
 import pytest
@@ -12,21 +13,24 @@ from paraxial_wave_solver import SimulationConfig
 EXAMPLES = Path(__file__).resolve().parents[2] / 'examples'
 
 
-def _load(name):
+def _load(name: str) -> ModuleType:
   spec = importlib.util.spec_from_file_location(name, EXAMPLES / f'{name}.py')
   module = importlib.util.module_from_spec(spec)
   spec.loader.exec_module(module)
   return module
 
 
-def test_implicit_example_converges(x64):
+def test_implicit_example_converges(x64: None) -> None:
   _, cn, _, root = _load('implicit_propagation').benchmark()
   assert np.all(np.array(cn[:-1])/cn[1:] > 3.9)
   assert root[-1] < 1e-7
   assert np.all(np.diff(root) < 0)
 
 
-def test_clear_diagnostics_compare_the_same_plane(x64, monkeypatch):
+def test_clear_diagnostics_compare_the_same_plane(
+  x64: None,
+  monkeypatch: pytest.MonkeyPatch,
+) -> None:
   example = _load('turbulence_diagnostics')
   sim = SimulationConfig(128, 128, 5e-4, 5e-4, 0.25, 4, 632.8e-9, n0=1.33)
   monkeypatch.setattr(example, 'build_config', lambda: sim)
@@ -36,7 +40,7 @@ def test_clear_diagnostics_compare_the_same_plane(x64, monkeypatch):
   assert history['peak_ratio'] == pytest.approx(1., rel=1e-5, abs=1e-6)
 
 
-def test_tilted_reference_has_paraxial_group_velocity(x64):
+def test_tilted_reference_has_paraxial_group_velocity(x64: None) -> None:
   example = _load('pml_comparison')
   sim = SimulationConfig(256, 128, 0.3, 0.3, 0.1, 10, 1., n0=1.2)
   from paraxial_wave_solver import centroid
@@ -46,7 +50,7 @@ def test_tilted_reference_has_paraxial_group_velocity(x64):
   assert float(x) == pytest.approx(35 + z*np.sin(theta), abs=1e-7)
 
 
-def test_etdrk4_example_converges(x64):
+def test_etdrk4_example_converges(x64: None) -> None:
   _, errors = _load('etdrk4_convergence').benchmark()
   for name, order in (('etdrk4', 4), ('split_step', 2)):
     values = errors[name]
@@ -54,7 +58,10 @@ def test_etdrk4_example_converges(x64):
     assert np.all(rates > order-.2), (name, values, rates)
 
 
-def test_etdrk4_notebook_executes(x64, monkeypatch):
+def test_etdrk4_notebook_executes(
+  x64: None,
+  monkeypatch: pytest.MonkeyPatch,
+) -> None:
   """Run notebook cells in order, including their convergence assertions."""
   import matplotlib.pyplot as plt
 
@@ -74,7 +81,11 @@ def test_etdrk4_notebook_executes(x64, monkeypatch):
 
 
 @pytest.mark.parametrize('name', ['implicit_tuning', 'stage_preconditioning'])
-def test_acceleration_examples(name, x64, monkeypatch):
+def test_acceleration_examples(
+  name: str,
+  x64: None,
+  monkeypatch: pytest.MonkeyPatch,
+) -> None:
   monkeypatch.syspath_prepend(str(EXAMPLES))
   rows = _load(name).study(n=4, counts=(4,))
   assert rows
@@ -84,7 +95,13 @@ def test_acceleration_examples(name, x64, monkeypatch):
 
 @pytest.mark.parametrize('n0', [1., 1.33])
 @pytest.mark.parametrize('ny,dy', [(512, .1), (256, .2)])
-def test_aperture_reference_matches_propagation(n0, ny, dy, x64, monkeypatch):
+def test_aperture_reference_matches_propagation(
+  n0: float,
+  ny: int,
+  dy: float,
+  x64: None,
+  monkeypatch: pytest.MonkeyPatch,
+) -> None:
   """The Fresnel reference holds for any background index and grid shape."""
   import paraxial_wave_solver as pws
 
@@ -103,7 +120,10 @@ def test_aperture_reference_matches_propagation(n0, ny, dy, x64, monkeypatch):
 
 
 @pytest.mark.parametrize('coeffs', [[1., 0., 1., 1.], [.3, -2., 0., .5j]])
-def test_superposition_carries_the_requested_power(coeffs, x64):
+def test_superposition_carries_the_requested_power(
+  coeffs: list[complex],
+  x64: None,
+) -> None:
   """The combined beam, not each mode, carries the requested power."""
   from paraxial_wave_solver import overlap, total_power
 
